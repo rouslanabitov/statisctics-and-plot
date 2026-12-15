@@ -54,4 +54,4 @@ Chrome, Firefox, Edge, Safari. Требуется только поддержк�
 
 ## Лицензия
 
-MIT.
+GPL 2.0
