@@ -1,0 +1,1845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Boxplot &amp; Violin Plot Studio</title>
+<style>
+  :root{
+    --bg:#f4f6f9; --panel:#ffffff; --border:#d9dee5; --text:#22303f;
+    --accent:#2f6fb2;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text)}
+  header{background:#22303f;color:#fff;padding:10px 18px;display:flex;align-items:baseline;gap:12px}
+  header h1{font-size:18px;margin:0;font-weight:600}
+  header span{font-size:12px;opacity:.7}
+  .layout{display:flex;gap:14px;padding:14px;align-items:flex-start;flex-wrap:wrap}
+  .controls{width:340px;min-width:310px;display:flex;flex-direction:column;gap:12px}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:12px}
+  .card h2{font-size:13px;margin:0 0 8px;text-transform:uppercase;letter-spacing:.5px;color:#5a6b7d;border-bottom:1px solid var(--border);padding-bottom:6px}
+  textarea{width:100%;height:130px;font-family:Consolas,monospace;font-size:12px;border:1px solid var(--border);border-radius:6px;padding:8px;resize:vertical}
+  label{font-size:13px;display:flex;align-items:center;gap:6px;margin:4px 0;cursor:pointer}
+  .radios{display:flex;flex-wrap:wrap;gap:2px 12px}
+  input[type=range]{flex:1}
+  input[type=text],input[type=number],select{border:1px solid var(--border);border-radius:5px;padding:4px 6px;font-size:13px}
+  input[type=color]{width:34px;height:26px;border:1px solid var(--border);border-radius:4px;padding:0;background:none;cursor:pointer}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0;font-size:13px}
+  .row .val{font-size:12px;color:#67788a;min-width:36px;text-align:right}
+  button{background:var(--accent);color:#fff;border:none;border-radius:6px;padding:8px 12px;font-size:13px;cursor:pointer}
+  button:hover{filter:brightness(1.12)}
+  button.small{padding:6px 10px;font-size:12px}
+  button.ghost{background:#fff;color:var(--accent);border:1px solid var(--accent)}
+  #info{font-size:12px;color:#5a6b7d;min-height:16px;margin-top:8px}
+  .chartwrap{flex:1;min-width:480px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px;overflow:auto}
+  #chart svg{max-width:100%;height:auto;display:block;margin:0 auto}
+  .hint{font-size:11px;color:#8a97a5;margin-top:4px;line-height:1.5}
+  fieldset{border:none;padding:0;margin:0}
+  /* plot tabs */
+  #plotTabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+  .ptab{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:16px;
+        padding:4px 8px 4px 12px;font-size:12.5px;background:#f0f3f7;cursor:pointer;user-select:none}
+  .ptab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .ptab .x{border:none;background:none;color:inherit;font-size:13px;padding:0 2px;line-height:1;cursor:pointer;opacity:.7}
+  .ptab .x:hover{opacity:1;color:#e63946}
+  .ptab.active .x:hover{color:#ffd7d7}
+  .ptabadd{border:1px dashed var(--accent);color:var(--accent);background:#fff;border-radius:16px;
+           padding:4px 12px;font-size:12.5px;cursor:pointer}
+  .ptabadd:hover{background:var(--accent);color:#fff}
+  /* statistics section */
+  .statsCard{flex:0 0 100%;width:100%}
+  .statsCard h3{font-size:13px;margin:16px 0 6px;color:var(--text)}
+  .statsTableWrap{overflow-x:auto}
+  table.stats{border-collapse:collapse;font-size:12.5px;min-width:100%}
+  table.stats th,table.stats td{border:1px solid var(--border);padding:4px 10px;text-align:right;white-space:nowrap}
+  table.stats th{background:#f0f3f7;font-weight:600}
+  table.stats td:first-child,table.stats th:first-child{text-align:left}
+  table.stats tr:nth-child(even) td{background:#fafbfd}
+  table.stats .sig{color:#0a7d32;font-weight:700}
+  table.stats .nsig{color:#8a97a5}
+  table.stats td.corrcell{text-align:center;padding:5px 8px;line-height:1.35}
+  .corrRadios{margin:4px 0 10px;font-size:12.5px}
+  .corrRadios label{margin-right:16px;white-space:nowrap;cursor:pointer}
+</style>
+</head>
+<body>
+<header><h1>Boxplot &amp; Violin Plot Studio</h1><span>multiple plots &middot; paste data &rarr; plot &rarr; export SVG / PNG / JPEG</span></header>
+
+<div class="layout">
+  <div class="controls">
+
+    <div class="card">
+      <h2>Plots</h2>
+      <div id="plotTabs"></div>
+      <div style="display:flex;gap:8px">
+        <button class="small ghost" id="btnAddPlot">+ New plot</button>
+        <button class="small ghost" id="btnDupPlot">Duplicate current</button>
+      </div>
+      <div class="hint">Click a tab to switch plot &middot; double-click a tab to rename &middot; each plot keeps its own data &amp; settings. Exports use the active plot.</div>
+    </div>
+
+    <div class="card">
+      <h2>1. Data</h2>
+      <textarea id="dataInput" spellcheck="false"></textarea>
+      <div class="hint">One row per group; values separated by the delimiter below.
+      &nbsp;<a href="#" id="loadExample">load sample dataset</a></div>
+      <fieldset>
+        <div class="radios" style="margin-top:8px">
+          <label><input type="radio" name="delim" value="space" checked> Space</label>
+          <label><input type="radio" name="delim" value="comma"> Comma (CSV)</label>
+          <label><input type="radio" name="delim" value="tab"> Tab (TSV)</label>
+          <label><input type="radio" name="delim" value="semicolon"> Semicolon</label>
+          <label><input type="radio" name="delim" value="custom"> Custom:</label>
+          <input type="text" id="customDelim" style="width:52px" placeholder="e.g. |">
+        </div>
+        <div class="radios" style="margin-top:6px">
+          <span style="font-size:13px">Decimal separator:</span>
+          <label><input type="radio" name="decim" value="dot" checked> Dot (23.1)</label>
+          <label><input type="radio" name="decim" value="comma"> Comma (23,1)</label>
+        </div>
+        <label><input type="checkbox" id="firstRowLabels"> First row contains group names</label>
+      </fieldset>
+      <div class="hint" id="decimHint" style="display:none;color:#c0392b">Delimiter and decimal separator are both commas &mdash; pick a different delimiter (e.g. semicolon or tab) for comma decimals.</div>
+    </div>
+
+    <div class="card">
+      <h2>2. Plot type</h2>
+      <div class="radios">
+        <label><input type="radio" name="ptype" value="box"> Boxplot</label>
+        <label><input type="radio" name="ptype" value="violin"> Violin</label>
+        <label><input type="radio" name="ptype" value="both" checked> Both (overlay)</label>
+      </div>
+      <div class="row"><span>Chart title</span><input type="text" id="chartTitle" value="Group distribution" style="width:170px"></div>
+      <div class="row"><span>Violin scale</span>
+        <select id="violinScale">
+          <option value="equal">Equal width</option>
+          <option value="area">Area &prop; &radic;n</option>
+          <option value="count">Width &prop; &radic;n</option>
+        </select>
+      </div>
+      <div class="row"><span>Violin width</span><input type="range" id="violinW" min="0.2" max="1" step="0.05" value="0.7"><span class="val" id="violinWv">0.70</span></div>
+      <div class="row"><span>Box width</span><input type="range" id="boxW" min="0.1" max="0.6" step="0.02" value="0.25"><span class="val" id="boxWv">0.25</span></div>
+    </div>
+
+    <div class="card">
+      <h2>3. Colors</h2>
+      <div class="row"><span>Palette</span>
+        <select id="palette">
+          <option value="default">Default blue</option>
+          <option value="viridis">Viridis</option>
+          <option value="pastel">Pastel</option>
+          <option value="bold">Bold</option>
+          <option value="warm">Warm</option>
+          <option value="cool">Cool</option>
+          <option value="custom">Custom (one color)</option>
+        </select>
+      </div>
+      <div class="row"><span>Fill opacity</span><input type="range" id="fillOp" min="0.05" max="1" step="0.05" value="0.45"><span class="val" id="fillOpv">0.45</span></div>
+      <div class="row"><span>Outline color</span><input type="color" id="strokeCol" value="#22303f"></div>
+      <div class="row"><span>Median line</span><input type="color" id="medianCol" value="#c0392b"></div>
+      <div class="row"><span>Outlier / point color</span><input type="color" id="pointCol" value="#c0392b"></div>
+      <div class="row"><span>Background</span>
+        <span style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="bgTransp"> transparent <input type="color" id="bgCol" value="#ffffff"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>4. Representation</h2>
+      <label><input type="checkbox" id="showOutliers" checked> Show outliers (whiskers = 1.5&times;IQR)</label>
+      <label><input type="checkbox" id="showMean"> Show mean marker (&#9670;)</label>
+      <div class="row"><span>Data points</span>
+        <select id="pointStyle">
+          <option value="off">Off</option>
+          <option value="cloud" selected>Cloud (swarm)</option>
+          <option value="jitter">Jitter</option>
+        </select>
+      </div>
+      <div class="row"><span>Point size</span><input type="range" id="pointR" min="1" max="6" step="0.5" value="2.5"><span class="val" id="pointRv">2.5</span></div>
+      <div class="row"><span>Jitter spread</span><input type="range" id="jitterW" min="0" max="0.4" step="0.02" value="0.12"><span class="val" id="jitterWv">0.12</span></div>
+      <label><input type="checkbox" id="showNotch"> Notched box</label>
+      <label><input type="checkbox" id="showXAxis" checked> Show x-axis (line &amp; group labels)</label>
+      <label><input type="checkbox" id="showGrid" checked> Horizontal gridlines</label>
+      <label><input type="checkbox" id="rotateLabels"> Rotate x-axis labels 45&deg;</label>
+      <label><input type="checkbox" id="showBrackets"> Show significance brackets</label>
+      <div class="row"><span>Bracket test</span>
+        <select id="bracketTest" style="width:175px">
+          <option value="mwu" selected>Mann&ndash;Whitney (Holm)</option>
+          <option value="welch">Welch t (Holm)</option>
+          <option value="tukey">Tukey&ndash;Kramer</option>
+          <option value="gh">Games&ndash;Howell</option>
+          <option value="dunn">Dunn (Holm)</option>
+        </select>
+      </div>
+      <div class="row"><span>Width</span><input type="number" id="plotW" value="760" min="320" style="width:85px"></div>
+      <div class="row"><span>Height</span><input type="number" id="plotH" value="480" min="240" style="width:85px"></div>
+    </div>
+
+    <div class="card">
+      <h2>5. Export</h2>
+      <div class="row"><span>Resolution</span><input type="range" id="scaleSel" min="1" max="6" step="1" value="2"><span class="val" id="scaleSelv">2&times;</span></div>
+      <div class="row"><span>JPEG quality</span><input type="range" id="jpegQ" min="0.3" max="1" step="0.05" value="0.9"><span class="val" id="jpegQv">0.90</span></div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button id="btnSvg">Save SVG</button>
+        <button id="btnPng">Save PNG</button>
+        <button id="btnJpg">Save JPEG</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <button class="small ghost" id="btnSaveSession">Save session (.json)</button>
+        <button class="small ghost" id="btnLoadSession">Load session&hellip;</button>
+        <input type="file" id="sessionFile" accept=".json,application/json" style="display:none">
+      </div>
+      <div class="hint">All plots &amp; settings auto-save in this browser (localStorage). Use Save/Load to move a session between browsers.</div>
+      <div id="info"></div>
+    </div>
+  </div>
+
+  <div class="chartwrap"><div id="chart"></div></div>
+
+  <div class="card statsCard">
+    <h2>6. Statistical analysis</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="small ghost" id="btnCopyStats">Copy full report</button>
+      <button class="small ghost" id="btnSaveStats">Save stats CSV</button>
+    </div>
+    <div class="hint" style="margin:6px 0 2px">Significance level &alpha; = 0.05. Normality: Shapiro&ndash;Francia, Anderson&ndash;Darling, Jarque&ndash;Bera (p &ge; 0.05 &rArr; no evidence against normality). Pairwise p-values are Holm-adjusted within each family.</div>
+    <div id="statsOut"><p style="color:#8a97a5">Load data to see statistics &amp; tests.</p></div>
+  </div>
+</div>
+
+<script>
+/*CORE-START*/
+// ---------- parsing & statistics (pure functions) ----------
+function parseData(text, delimType, customDelim, firstRowLabels, decimal){
+  let sepRe;
+  // comma decimals (23,5): convert digit-comma-digit to 23.5 before splitting,
+  // but only when the delimiter is not a comma (otherwise commas are separators)
+  if(decimal==='comma' && delimType!=='comma')
+    text=text.replace(/(\d),(\d)/g,'$1.$2');
+  switch(delimType){
+    case 'comma': sepRe=/,/; break;
+    case 'tab': sepRe=/\t/; break;
+    case 'semicolon': sepRe=/;/; break;
+    case 'custom': sepRe = customDelim ? new RegExp(escRe(customDelim)) : /\s+/; break;
+    default: sepRe=/\s+/;
+  }
+  const lines = text.split(/\r?\n/).filter(l=>l.trim()!=='');
+  const groups=[];
+  for(let i=0;i<lines.length;i++){
+    const cells = lines[i].split(sepRe).map(s=>s.trim()).filter(s=>s!=='');
+    if(firstRowLabels && i===0){
+      cells.forEach((lab,ci)=>{ if(!groups[ci]) groups[ci]={label:lab,values:[]}; });
+      continue;
+    }
+    cells.forEach((tok,ci)=>{
+      const v=parseFloat(tok);
+      if(!isNaN(v)){
+        if(!groups[ci]) groups[ci]={label:'Group '+(ci+1),values:[]};
+        groups[ci].values.push(v);
+      }
+    });
+  }
+  return groups.filter(g=>g.values.length>0);
+}
+
+function quantile(sorted,q){ // linear interpolation (type 7)
+  const n=sorted.length;
+  if(n===0) return NaN;
+  if(n===1) return sorted[0];
+  const pos=(n-1)*q, lo=Math.floor(pos), hi=Math.ceil(pos);
+  return sorted[lo]+(sorted[hi]-sorted[lo])*(pos-lo);
+}
+
+function boxStats(values){
+  const s=[...values].sort((a,b)=>a-b);
+  const q1=quantile(s,.25), med=quantile(s,.5), q3=quantile(s,.75);
+  const iqr=q3-q1, loF=q1-1.5*iqr, hiF=q3+1.5*iqr;
+  const inliers=s.filter(v=>v>=loF&&v<=hiF);
+  const outliers=s.filter(v=>v<loF||v>hiF);
+  const mean=s.reduce((a,b)=>a+b,0)/s.length;
+  return {q1,med,q3,iqr,
+    whiskerLo: inliers.length?inliers[0]:s[0],
+    whiskerHi: inliers.length?inliers[inliers.length-1]:s[s.length-1],
+    outliers, mean, min:s[0], max:s[s.length-1], n:s.length};
+}
+
+function silvermanBandwidth(sorted){
+  const n=sorted.length;
+  if(n<2) return Math.abs(sorted[0]||1)*0.1+1e-6;
+  const mean=sorted.reduce((a,b)=>a+b,0)/n;
+  const sd=Math.sqrt(sorted.reduce((a,b)=>a+(b-mean)*(b-mean),0)/(n-1));
+  const iqr=(quantile(sorted,.75)-quantile(sorted,.25))/1.349;
+  const sigma=Math.min(sd, iqr>0?iqr:sd)||sd||1;
+  return 1.06*sigma*Math.pow(n,-0.2) || 1e-6;
+}
+
+function kdeCurve(values, nPts){
+  const sorted=[...values].sort((a,b)=>a-b);
+  const bw=silvermanBandwidth(sorted);
+  const lo=sorted[0]-3*bw, hi=sorted[sorted.length-1]+3*bw;
+  const pts=[]; let maxD=0;
+  const K=u=>Math.exp(-0.5*u*u);
+  for(let i=0;i<=nPts;i++){
+    const x=lo+(hi-lo)*i/nPts;
+    let d=0;
+    for(const v of values) d+=K((x-v)/bw);
+    d/=(values.length*bw*Math.sqrt(2*Math.PI));
+    pts.push([x,d]);
+    if(d>maxD) maxD=d;
+  }
+  return {pts, maxD, bw};
+}
+
+function niceTicks(min,max,count){
+  if(min===max){min-=1;max+=1;}
+  const span=max-min;
+  const step0=Math.pow(10,Math.floor(Math.log10(span/Math.max(1,count))));
+  const err=span/Math.max(1,count)/step0;
+  const step=step0*(err>=7.5?10:err>=3.5?5:err>=1.5?2:1);
+  const ticks=[];
+  for(let v=Math.ceil(min/step)*step; v<=max+step*1e-9; v+=step)
+    ticks.push(Math.round(v/step)*step);
+  return ticks;
+}
+
+function fmt(v){
+  if(Math.abs(v)>=1e6||(Math.abs(v)<1e-4&&v!==0)) return v.toExponential(1);
+  return (+v.toFixed(4)).toString();
+}
+function escRe(s){return String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
+
+// ---------- descriptive table rows: single source for HTML table, text report & CSV ----------
+const STAT_ROWS=[
+  ['Count (n)',            d=>d.n],
+  ['Mean',                 d=>fmt(d.mean)],
+  ['Std dev (s)',          d=>fmt(d.sd)],
+  ['Variance (s²)',        d=>fmt(d.variance)],
+  ['Std error (SE)',       d=>fmt(d.sem)],
+  ['95% CI of mean',       d=>isNaN(d.ci95)?null:[fmt(d.mean-d.ci95),fmt(d.mean+d.ci95)]],
+  ['Minimum',              d=>fmt(d.min)],
+  ['Q1 (25%)',             d=>fmt(d.q1)],
+  ['Median',               d=>fmt(d.med)],
+  ['Q3 (75%)',             d=>fmt(d.q3)],
+  ['Maximum',              d=>fmt(d.max)],
+  ['Range',                d=>fmt(d.range)],
+  ['IQR',                  d=>fmt(d.iqr)],
+  ['CV (%)',               d=>fmt(d.cv)],
+  ['Skewness (G1)',        d=>fmt(d.G1)],
+  ['Excess kurtosis (G2)', d=>fmt(d.G2)],
+  ['MAD (mean |x−mean|)',  d=>fmt(d.mad)],
+  ['Sum',                  d=>fmt(d.sum)]
+];
+function statHTM(v){return v==null?'&mdash;':(Array.isArray(v)?v.join(' &hellip; '):v);}
+function statTXT(v){return v==null?'n/a':(Array.isArray(v)?v.join('..'):String(v));}
+function densAt(viol,x){ // interpolate KDE density at value x
+  const p=viol.pts;
+  if(x<=p[0][0])return p[0][1];
+  if(x>=p[p.length-1][0])return p[p.length-1][1];
+  let lo=0,hi=p.length-1;
+  while(hi-lo>1){const m=(lo+hi)>>1;if(p[m][0]<x)lo=m;else hi=m;}
+  const t=(x-p[lo][0])/(p[hi][0]-p[lo][0]);
+  return p[lo][1]+(p[hi][1]-p[lo][1])*t;
+}
+/*CORE-END*/
+
+// ---------- palettes & helpers ----------
+const PALETTES={
+  default:['#4c86c6','#67a35f','#d98e32','#c25b6b','#8064a2','#48b3ab','#b5651d','#7a8b99'],
+  viridis:['#440154','#3b528b','#21918c','#5ec962','#fde725','#31688e','#35b779','#f46d43'],
+  pastel :['#a8c8ec','#b5e3c0','#f7d6a0','#f4b8c1','#d3c2ec','#b8e6e2','#ecd9b0','#c9d6a8'],
+  bold   :['#e63946','#2a9d8f','#f4a261','#264653','#9b5de5','#00bbf9','#ef476f','#06d6a0'],
+  warm   :['#d1495b','#f28c38','#e8b004','#c96f4a','#a44a3f','#e76f51','#f4a261','#bc4749'],
+  cool   :['#1d6a96','#3a91c2','#66b8dd','#4d8f82','#5f6caf','#2f6690','#5390a7','#79a8d0'],
+  custom :['#4c86c6']
+};
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
+function el(id){return document.getElementById(id);}
+
+let currentSVG='';
+
+// ---------- settings <-> DOM ----------
+const FIELD_IDS=['dataInput','customDelim','firstRowLabels','chartTitle','violinScale','violinW','boxW',
+  'palette','fillOp','strokeCol','medianCol','pointCol','bgTransp','bgCol',
+  'showOutliers','showMean','pointStyle','pointR','jitterW','showNotch','showXAxis','showGrid','rotateLabels','plotW','plotH',
+  'showBrackets','bracketTest'];
+
+function getSettings(){
+  const s={};
+  for(const id of FIELD_IDS){
+    const e=el(id);
+    s[id]=(e.type==='checkbox')?e.checked:e.value;
+  }
+  s.delim=document.querySelector('input[name=delim]:checked').value;
+  s.ptype=document.querySelector('input[name=ptype]:checked').value;
+  s.decimal=document.querySelector('input[name=decim]:checked').value;
+  s.W=+s.plotW||760; s.H=+s.plotH||480;
+  return s;
+}
+
+function applySettings(s){
+  for(const id of FIELD_IDS){
+    const e=el(id);
+    if(e.type==='checkbox') e.checked=!!s[id]; else e.value=s[id];
+  }
+  const rd=document.querySelector('input[name=delim][value="'+s.delim+'"]'); if(rd)rd.checked=true;
+  const rp=document.querySelector('input[name=ptype][value="'+s.ptype+'"]'); if(rp)rp.checked=true;
+  const rc=document.querySelector('input[name=decim][value="'+(s.decimal||'dot')+'"]'); if(rc)rc.checked=true;
+  updateRangeLabels();
+}
+
+function updateRangeLabels(){
+  ['fillOp','violinW','boxW','jitterW','pointR','scaleSel','jpegQ'].forEach(id=>{
+    const e=el(id),lab=el(id+'v');
+    if(lab)lab.innerHTML=e.value+(id==='scaleSel'?'x':'');
+  });
+}
+
+// ---------- statistical engine ----------
+function erfApprox(x){ // Abramowitz & Stegun 7.1.26, |eps| < 1.5e-7
+  const s=x<0?-1:1; x=Math.abs(x);
+  const a1=0.254829592,a2=-0.284496736,a3=1.421413741,a4=-1.453152027,a5=1.061405429,p=0.3275911;
+  const t=1/(1+p*x);
+  return s*(1-(((((a5*t+a4)*t+a3)*t+a2)*t+a1)*t)*Math.exp(-x*x));
+}
+function normCDF(z){return 0.5*(1+erfApprox(z/Math.SQRT2));}
+function qnorm(p){ // Acklam inverse normal + Halley refinement
+  if(p<=0)return -Infinity; if(p>=1)return Infinity;
+  const a=[-3.969683028665376e+01,2.209460984245205e+02,-2.759285104469687e+02,1.383577518672690e+02,-3.066479806614716e+01,2.506628277459239e+00];
+  const b=[-5.447609879822406e+01,1.615858368580409e+02,-1.556989798598866e+02,6.680131188771972e+01,-1.328068155288572e+01];
+  const c=[-7.784894002430293e-03,-3.223964580411365e-01,-2.400758277161838e+00,-2.549732539343734e+00,4.374664141464968e+00,2.938163982698783e+00];
+  const d=[7.784695709041469e-03,3.224671290700398e-01,2.445134137142996e+00,3.754408661907416e+00];
+  const plow=0.02425; let r;
+  if(p<plow){const q=Math.sqrt(-2*Math.log(p));
+    r=(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+  }else if(p<=1-plow){const q=p-0.5,r2=q*q;
+    r=(((((a[0]*r2+a[1])*r2+a[2])*r2+a[3])*r2+a[4])*r2+a[5])*q/(((((b[0]*r2+b[1])*r2+b[2])*r2+b[3])*r2+b[4])*r2+1);
+  }else{const q=Math.sqrt(-2*Math.log(1-p));
+    r=-(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+  }
+  const e=normCDF(r)-p;
+  const u=e*Math.sqrt(2*Math.PI)*Math.exp(r*r/2);
+  return r-u/(1+r*u/2);
+}
+function lnGamma(x){ // Lanczos
+  const g=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];
+  let y=x,xx=x,tmp=xx+5.5; tmp-=(xx+0.5)*Math.log(tmp);
+  let ser=1.000000000190015;
+  for(let j=0;j<6;j++) ser+=g[j]/++y;
+  return -tmp+Math.log(2.5066282746310005*ser/xx);
+}
+function gammaP(a,x){ // regularized lower incomplete gamma, series
+  if(x<=0)return 0;
+  let ap=a,sum=1/a,del=sum;
+  for(let n=0;n<300;n++){ap++;del*=x/ap;sum+=del;if(Math.abs(del)<Math.abs(sum)*1e-13)break;}
+  return sum*Math.exp(-x+a*Math.log(x)-lnGamma(a));
+}
+function gammaQ(a,x){ // upper; continued fraction
+  if(x<a+1)return 1-gammaP(a,x);
+  const FPMIN=1e-300;
+  let b=x+1-a,c=1/FPMIN,dd=1/b,h=dd;
+  for(let i=1;i<=300;i++){
+    const an=-i*(i-a); b+=2;
+    dd=an*dd+b; if(Math.abs(dd)<FPMIN)dd=FPMIN;
+    c=b+an/c; if(Math.abs(c)<FPMIN)c=FPMIN;
+    dd=1/dd; const del=dd*c; h*=del;
+    if(Math.abs(del-1)<1e-13)break;
+  }
+  return Math.exp(-x+a*Math.log(x)-lnGamma(a))*h;
+}
+function chi2Upper(x,k){return x<=0?1:gammaQ(k/2,x/2);}
+function betacf(a,b,x){
+  const FPMIN=1e-300;
+  const qab=a+b,qap=a+1,qam=a-1;
+  let c=1,dd=1-qab*x/qap;
+  if(Math.abs(dd)<FPMIN)dd=FPMIN;
+  dd=1/dd; let h=dd;
+  for(let m=1;m<=300;m++){
+    const m2=2*m;
+    let aa=m*(b-m)*x/((qam+m2)*(a+m2));
+    dd=1+aa*dd; if(Math.abs(dd)<FPMIN)dd=FPMIN;
+    c=1+aa/c; if(Math.abs(c)<FPMIN)c=FPMIN;
+    dd=1/dd; h*=dd*c;
+    aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));
+    dd=1+aa*dd; if(Math.abs(dd)<FPMIN)dd=FPMIN;
+    c=1+aa/c; if(Math.abs(c)<FPMIN)c=FPMIN;
+    dd=1/dd; const del=dd*c; h*=del;
+    if(Math.abs(del-1)<1e-13)break;
+  }
+  return h;
+}
+function ibeta(a,b,x){ // regularized incomplete beta I_x(a,b)
+  if(x<=0)return 0; if(x>=1)return 1;
+  const bt=Math.exp(lnGamma(a+b)-lnGamma(a)-lnGamma(b)+a*Math.log(x)+b*Math.log(1-x));
+  if(x<(a+1)/(a+b+2))return bt*betacf(a,b,x)/a;
+  return 1-bt*betacf(b,a,1-x)/b;
+}
+function tTwoP(t,df){return ibeta(df/2,0.5,df/(df+t*t));} // two-sided p for Student/t
+function fUpperP(F,d1,d2){return F<=0?1:ibeta(d2/2,d1/2,d2/(d2+d1*F));}
+function tCrit95(df){let lo=0,hi=500;for(let i=0;i<70;i++){const mid=(lo+hi)/2;if(tTwoP(mid,df)>0.05)lo=mid;else hi=mid;}return (lo+hi)/2;}
+
+function descStats(values){
+  const n=values.length;
+  const sorted=[...values].sort((a,b)=>a-b);
+  const sum=values.reduce((a,b)=>a+b,0);
+  const mean=sum/n;
+  let m2=0,m3=0,m4=0;
+  for(const v of values){const d=v-mean;m2+=d*d;m3+=d*d*d;m4+=d*d*d*d;}
+  m2/=n;m3/=n;m4/=n;
+  const varP=m2;
+  const sd=n>1?Math.sqrt(values.reduce((a,v)=>a+(v-mean)*(v-mean),0)/(n-1)):NaN;
+  const g1=m2>0?m3/Math.pow(m2,1.5):0;              // biased skewness
+  const g2=m2>0?m4/(m2*m2)-3:0;                     // biased excess kurtosis
+  const G1=n>2?g1*Math.sqrt(n*(n-1))/(n-2):NaN;     // adjusted skewness
+  const G2=n>3?((n+1)*g2+6)*(n-1)/((n-2)*(n-3)):NaN;// adjusted excess kurtosis
+  const mad=values.reduce((a,v)=>a+Math.abs(v-mean),0)/n;
+  const q1=quantile(sorted,.25),med=quantile(sorted,.5),q3=quantile(sorted,.75);
+  return {n,sum,mean,sd,variance:n>1?sd*sd:NaN,sem:n>1?sd/Math.sqrt(n):NaN,
+    ci95:n>1?tCrit95(n-1)*sd/Math.sqrt(n):NaN,
+    min:sorted[0],max:sorted[n-1],range:sorted[n-1]-sorted[0],
+    q1,med,q3,iqr:q3-q1,
+    cv:mean!==0?100*sd/Math.abs(mean):NaN,
+    G1,G2,mad,sum_ignored:0};
+}
+
+function shapiroFrancia(sorted){ // nortest/Royston 1993 method
+  const n=sorted.length;
+  if(n<5)return null;
+  const e=[];for(let i=1;i<=n;i++)e.push(qnorm((i-0.375)/(n+0.25)));
+  const m=sorted.reduce((a,b)=>a+b,0)/n, me=e.reduce((a,b)=>a+b,0)/n;
+  let sxx=0,see=0,sxe=0;
+  for(let i=0;i<n;i++){const dx=sorted[i]-m,de=e[i]-me;sxx+=dx*dx;see+=de*de;sxe+=dx*de;}
+  if(sxx<=0||see<=0)return null;
+  const W=sxe*sxe/(sxx*see);
+  const u=Math.log(n), v=Math.log(u); // Royston (1993) pocket-algorithm normalization
+  const mu=-1.2725+1.0521*(v-u), sig=1.0308-0.26758*(v+2/u);
+  const y=Math.log(Math.max(1e-12,1-W));
+  const z=(y-mu)/sig;
+  return {W,p:Math.min(1,Math.max(0,1-normCDF(z)))};
+}
+
+function andersonDarling(values){ // Stephens corrections for fitted mean/sd
+  const n=values.length;
+  if(n<5)return null;
+  const sorted=[...values].sort((a,b)=>a-b);
+  const m=values.reduce((a,b)=>a+b,0)/n;
+  let s2=0;for(const v of values)s2+=(v-m)*(v-m);
+  const sd=Math.sqrt(s2/n);
+  if(sd<=0)return null;
+  const TINY=Number.MIN_VALUE;
+  let S=0;
+  for(let i=1;i<=n;i++){ // pair z_(i) with z_(n+1-i)
+    const Ai=Math.max(normCDF((sorted[i-1]-m)/sd),TINY);
+    const Bj=Math.max(1-normCDF((sorted[n-i]-m)/sd),TINY);
+    S+=(2*i-1)*(Math.log(Ai)+Math.log(Bj));
+  }
+  let A2=-n-S/n;
+  A2*=1+0.75/n+2.25/(n*n);
+  let p;
+  if(A2>0.6)p=Math.exp(1.2937-5.709*A2+0.0186*A2*A2);
+  else if(A2>0.34)p=Math.exp(0.9177-4.279*A2-1.38*A2*A2);
+  else if(A2>0.2)p=1-Math.exp(-8.318+42.796*A2-59.938*A2*A2);
+  else p=1-Math.exp(-13.436+101.14*A2-223.73*A2*A2);
+  return {A2,p:Math.min(1,Math.max(0,p))};
+}
+
+function jarqueBera(values){
+  const n=values.length;
+  if(n<8)return null;
+  const m=values.reduce((a,b)=>a+b,0)/n;
+  let m2=0,m3=0,m4=0;
+  for(const v of values){const d=v-m;m2+=d*d;m3+=d*d*d;m4+=d*d*d*d;}
+  m2/=n;m3/=n;m4/=n;
+  if(m2<=0)return null;
+  const s=m3/Math.pow(m2,1.5), k=m4/(m2*m2)-3;
+  const JB=n/6*(s*s+k*k/4);
+  return {JB,p:Math.exp(-JB/2)}; // chi2 df=2 survival = exp(-JB/2)
+}
+
+function anova1(groups){
+  const k=groups.length;
+  const N=groups.reduce((a,g)=>a+g.values.length,0);
+  if(k<2||N<=k)return null;
+  const gm=groups.reduce((a,g)=>a+g.values.reduce((x,v)=>x+v,0),0)/N;
+  let ssb=0,ssw=0;
+  for(const g of groups){
+    const m=g.values.reduce((a,b)=>a+b,0)/g.values.length;
+    ssb+=g.values.length*(m-gm)*(m-gm);
+    for(const v of g.values)ssw+=(v-m)*(v-m);
+  }
+  if(ssw<=0)return null;
+  const F=(ssb/(k-1))/(ssw/(N-k));
+  const sst=ssb+ssw, msw=ssw/(N-k);
+  return {F,p:fUpperP(F,k-1,N-k),df1:k-1,df2:N-k,msw,
+    eta2:ssb/sst, omega2:(ssb-(k-1)*msw)/(sst+msw)};
+}
+
+function welchAnova(groups){
+  const k=groups.length;
+  if(k<2)return null;
+  let W=0,ok=true;
+  const w=[],m=[],nv=[];
+  for(const g of groups){
+    const n=g.values.length;
+    let s2=0;
+    if(n<2){ok=false;break;}
+    const mu=g.values.reduce((a,b)=>a+b,0)/n;
+    for(const v of g.values)s2+=(v-mu)*(v-mu);
+    s2/=n-1;
+    if(s2<=0){ok=false;break;}
+    nv.push(n);m.push(mu);w.push(n/s2);W+=n/s2;
+  }
+  if(!ok||W<=0)return null;
+  const A=w.reduce((a,wi,i)=>a+wi*m[i],0)/W;
+  let C=0;
+  for(let i=0;i<k;i++){const t=(1-w[i]/W)*(1-w[i]/W)/(nv[i]-1);C+=t;}
+  const num=w.reduce((a,wi,i)=>a+wi*(m[i]-A)*(m[i]-A),0)/(k-1);
+  const den=1+2*(k-2)/(k*k-1)*C;
+  if(den<=0)return null;
+  const F=num/den, df1=k-1, df2=(k*k-1)/(3*C);
+  return {F,p:fUpperP(F,df1,df2),df1,df2:Math.round(df2*100)/100};
+}
+
+function avgRanks(all){ // all: array of arrays of values; returns ranks by group + tie stats
+  const flat=[];
+  all.forEach((arr,gi)=>arr.forEach(v=>flat.push({v,gi})));
+  flat.sort((a,b)=>a.v-b.v);
+  const ranks=new Array(all.length);
+  all.forEach((_,i)=>ranks[i]=0);
+  let tieSum=0, N=flat.length;
+  let i=0;
+  while(i<N){
+    let j=i;
+    while(j+1<N&&flat[j+1].v===flat[i].v)j++;
+    const r=(i+1+j+1)/2; // average rank (1-based)
+    const t=j-i+1;
+    if(t>1)tieSum+=t*t*t-t;
+    for(let q=i;q<=j;q++)ranks[flat[q].gi]+=r;
+    i=j+1;
+  }
+  return {ranks,tieSum,N};
+}
+
+function kruskal(groups){
+  const k=groups.length;
+  if(k<2)return null;
+  const N=groups.reduce((a,g)=>a+g.values.length,0);
+  if(N<=k)return null;
+  const {ranks,tieSum}=avgRanks(groups.map(g=>g.values));
+  let H=0;
+  for(let i=0;i<k;i++)H+=ranks[i]*ranks[i]/groups[i].values.length;
+  H=12/(N*(N+1))*H-3*(N+1);
+  const C=1-(N>1&&N*(N*N-1)>0?tieSum/(N*N*N-N):0);
+  if(C<=0)return null;
+  H/=C;
+  return {H,p:chi2Upper(H,k-1),df:k-1,eps2:(H-k+1)/(N-k)};
+}
+
+function leveneBF(groups){ // Brown-Forsythe: centered at group medians
+  const k=groups.length;
+  if(k<2)return null;
+  const N=groups.reduce((a,g)=>a+g.values.length,0);
+  if(N<=k)return null;
+  const z=groups.map(g=>{
+    const s=[...g.values].sort((a,b)=>a-b);
+    const med=quantile(s,.5);
+    return g.values.map(v=>Math.abs(v-med));
+  });
+  return anova1(z.map((arr,i)=>({label:groups[i].label,values:arr})));
+}
+
+function bartlett(groups){
+  const k=groups.length;
+  if(k<2)return null;
+  const N=groups.reduce((a,g)=>a+g.values.length,0);
+  const s2=[],n=[];
+  for(const g of groups){
+    if(g.values.length<2)return null;
+    const mu=g.values.reduce((a,b)=>a+b,0)/g.values.length;
+    let ss=0;for(const v of g.values)ss+=(v-mu)*(v-mu);
+    s2.push(ss/(g.values.length-1));
+    n.push(g.values.length);
+    if(s2[s2.length-1]<=0)return null;
+  }
+  let num=0,den=0;
+  for(let i=0;i<k;i++){num+=(n[i]-1)*Math.log(s2[i]);den+=1/(n[i]-1);}
+  let sp=0;for(let i=0;i<k;i++)sp+=(n[i]-1)*s2[i];
+  sp/=N-k;
+  const chi2=((N-k)*Math.log(sp)-num)/(1+(den-1/(N-k))/(3*(k-1)));
+  return {chi2,p:chi2Upper(chi2,k-1),df:k-1};
+}
+
+function pairwiseStats(g1,g2){
+  const a=g1.values,b=g2.values;
+  const n1=a.length,n2=b.length;
+  const ma=a.reduce((x,v)=>x+v,0)/n1, mb=b.reduce((x,v)=>x+v,0)/n2;
+  let v1=0,v2=0;
+  if(n1>1){for(const v of a)v1+=(v-ma)*(v-ma);v1/=n1-1;}
+  if(n2>1){for(const v of b)v2+=(v-mb)*(v-mb);v2/=n2-1;}
+  const out={diff:ma-mb};
+  // Student t
+  if(n1>1&&n2>1&&v1+v2>0){
+    const df=n1+n2-2;
+    const sp2=((n1-1)*v1+(n2-1)*v2)/df;
+    const se=Math.sqrt(sp2*(1/n1+1/n2));
+    const t=(ma-mb)/se;
+    out.stnP=tTwoP(t,df);out.stnT=t;out.stnDf=df;
+    const d=(ma-mb)/Math.sqrt(sp2);
+    out.d=d;
+    out.g=d*(1-3/(4*df-1));
+  }else out.stnP=NaN;
+  // Welch t
+  if(v1>0||v2>0){
+    const A=v1/n1,B=v2/n2;
+    if(A+B>0){
+      const t=(ma-mb)/Math.sqrt(A+B);
+      const df=Math.pow(A+B,2)/(A*A/(n1-1)+B*B/(n2-1));
+      out.welchP=tTwoP(t,df);out.welchT=t;out.welchDf=df;
+    }else out.welchP=NaN;
+  }else out.welchP=NaN;
+  // Mann-Whitney U (normal approximation, tie + continuity correction)
+  if(v1>0||v2>0){
+    const all=[...a.map(v=>({v,g:0})),...b.map(v=>({v,g:1}))];
+    all.sort((x,y)=>x.v-y.v);
+    let R0=0,tieSum=0,N=n1+n2;
+    let i=0;
+    while(i<N){
+      let j=i;
+      while(j+1<N&&all[j+1].v===all[i].v)j++;
+      const r=(i+1+j+1)/2;
+      const t=j-i+1;
+      if(t>1)tieSum+=t*t*t-t;
+      for(let q=i;q<=j;q++)if(all[q].g===0)R0+=r;
+      i=j+1;
+    }
+    const U1=R0-n1*(n1+1)/2, mu=n1*n2/2;
+    const sigma2=n1*n2/12*((N+1)-tieSum/(N*(N-1)));
+    if(sigma2>0){
+      const sigma=Math.sqrt(sigma2);
+      const zc=(U1-mu-(U1>mu?0.5:U1<mu?-0.5:0))/sigma;
+      out.U=U1;out.z=zc;
+      out.mwP=Math.min(1,2*(1-normCDF(Math.abs(zc))));
+      out.a12=U1/(n1*n2);
+      out.rbc=2*out.a12-1;
+    }else{out.U=U1;out.mwP=NaN;}
+  }else out.mwP=NaN;
+  return out;
+}
+
+function holmAdjust(ps){ // ps: array of numbers -> adjusted array (capped at 1)
+  const m=ps.length;
+  const idx=ps.map((p,i)=>({p,i})).filter(o=>!isNaN(o.p)).sort((a,b)=>a.p-b.p);
+  const adj=new Array(m).fill(NaN);
+  let running=0;
+  idx.forEach((o,j)=>{
+    running=Math.max(running,(m-j)*o.p);
+    adj[o.i]=Math.min(1,running);
+  });
+  return adj;
+}
+
+// ---------- post-hoc tests (Tukey-Kramer, Games-Howell, Dunn) ----------
+// studentized range distribution via numerical integration:
+// F(q) = E_u[ CDF_of_range_of_k_N(0,1)( q*sqrt(u) ) ],  u = S^2/sigma^2 ~ chi2_df/df
+const _srCache=new Map();
+function phiStd(x){return Math.exp(-0.5*x*x)/2.5066282746310002;}
+function rangeCDFstd(r,k){ // CDF of range of k iid N(0,1): k*int phi(x)[Phi(x)-Phi(x-r)]^(k-1) dx
+  if(r<=0)return 0;
+  const A=-9.5,B=9.5,N=160,h=(B-A)/N;
+  let s=0;
+  for(let i=0;i<=N;i++){
+    const x=A+i*h;
+    const t=Math.pow(Math.max(0,normCDF(x)-normCDF(x-r)),k-1);
+    s+=((i===0||i===N)?1:(i%2?4:2))*phiStd(x)*t;
+  }
+  return Math.min(1,k*s*h/3);
+}
+function studentRangeCDF(q,k,df){
+  if(!(q>0))return 0;
+  if(!isFinite(q))return 1;
+  const key=q.toFixed(4)+'|'+k+'|'+df;
+  if(_srCache.has(key))return _srCache.get(key);
+  const v=df,hi=1+5*Math.sqrt(2/v),M=100,hh=hi/M;
+  const c=2*Math.pow(v/2,v/2)/Math.exp(lnGamma(v/2));
+  let s=0;
+  for(let i=0;i<M;i++){
+    const u=(i+0.5)*hh;
+    s+=c*Math.pow(u,v-1)*Math.exp(-v*u*u/2)*rangeCDFstd(q*Math.sqrt(u),k);
+  }
+  const res=Math.min(1,Math.max(0,s*hh));
+  if(_srCache.size>50000)_srCache.clear();
+  _srCache.set(key,res);
+  return res;
+}
+function tukeyKramer(groups,msw){ // needs pooled within-group variance (from ANOVA)
+  const k=groups.length;
+  const N=groups.reduce((a,g)=>a+g.values.length,0);
+  if(k<2||N<=k||!(msw>0))return null;
+  const out=[];
+  for(let i=0;i<k;i++)for(let j=i+1;j<k;j++){
+    const a=groups[i].values,b=groups[j].values;
+    const ma=a.reduce((x,v)=>x+v,0)/a.length, mb=b.reduce((x,v)=>x+v,0)/b.length;
+    const se=Math.sqrt(msw/2*(1/a.length+1/b.length));
+    if(se<=0){out.push({i,j,q:NaN,p:NaN,diff:ma-mb});continue;}
+    const q=Math.abs(ma-mb)/se;
+    out.push({i,j,q,diff:ma-mb,p:Math.min(1,Math.max(0,1-studentRangeCDF(q,k,N-k)))});
+  }
+  return out;
+}
+function gamesHowell(groups){ // unequal variances; per-pair Welch df
+  const k=groups.length;
+  if(k<2)return null;
+  const st=groups.map(g=>{
+    const n=g.values.length,m=g.values.reduce((a,b)=>a+b,0)/n;
+    let v=0;for(const x of g.values)v+=(x-m)*(x-m);
+    return{n,m,v:n>1?v/(n-1):NaN};
+  });
+  if(st.some(t=>t.n<2||!(t.v>0)))return null;
+  const out=[];
+  for(let i=0;i<k;i++)for(let j=i+1;j<k;j++){
+    const A=st[i].v/st[i].n,B=st[j].v/st[j].n;
+    const df=(A+B)*(A+B)/(A*A/(st[i].n-1)+B*B/(st[j].n-1));
+    const se=Math.sqrt(A+B);
+    const diff=st[i].m-st[j].m;
+    if(se<=0){out.push({i,j,q:NaN,df:NaN,p:NaN,diff});continue;}
+    const q=Math.abs(diff)/(se/Math.SQRT2);
+    out.push({i,j,q,df,diff,p:Math.min(1,Math.max(0,1-studentRangeCDF(q,k,df)))});
+  }
+  return out;
+}
+function dunnTest(groups){ // rank post-hoc for Kruskal-Wallis, normal approx + tie correction, Holm-adjusted
+  const k=groups.length;
+  if(k<2)return null;
+  const N=groups.reduce((a,g)=>a+g.values.length,0);
+  if(N<=k)return null;
+  const {ranks,tieSum}=avgRanks(groups.map(g=>g.values));
+  const mr=ranks.map((r,i)=>r/groups[i].values.length);
+  const base=N*(N+1)/12-tieSum/(12*(N-1));
+  const out=[];
+  for(let i=0;i<k;i++)for(let j=i+1;j<k;j++){
+    const s2=base*(1/groups[i].values.length+1/groups[j].values.length);
+    if(s2<=0){out.push({i,j,z:NaN,p:NaN});continue;}
+    const z=(mr[i]-mr[j])/Math.sqrt(s2);
+    out.push({i,j,z,p:Math.min(1,2*(1-normCDF(Math.abs(z))))});
+  }
+  const adj=holmAdjust(out.map(o=>o.p));
+  out.forEach((o,x)=>o.holm=adj[x]);
+  return out;
+}
+
+// ---------- correlation engine ----------
+function ranksAvg(a){ // average ranks with tie handling (1-based)
+  const idx=a.map((v,i)=>({v,i})).sort((x,y)=>x.v-y.v);
+  const r=new Array(a.length);
+  let i=0;
+  while(i<idx.length){
+    let j=i;
+    while(j+1<idx.length&&idx[j+1].v===idx[i].v)j++;
+    const avg=(i+j)/2+1;
+    for(let q=i;q<=j;q++)r[idx[q].i]=avg;
+    i=j+1;
+  }
+  return r;
+}
+function tieGroupSum(a){ // sum of t_i*(t_i-1)/2 over tie groups
+  const s=[...a].sort((x,y)=>x-y);let t=0,i=0;
+  while(i<s.length){let j=i;while(j+1<s.length&&s[j+1]===s[i])j++;const n=j-i+1;if(n>1)t+=n*(n-1)/2;i=j+1;}
+  return t;
+}
+function tieSum1(a){ // sum of t_i*(t_i-1) over tie groups
+  const s=[...a].sort((x,y)=>x-y);let t=0,i=0;
+  while(i<s.length){let j=i;while(j+1<s.length&&s[j+1]===s[i])j++;const n=j-i+1;t+=n*(n-1);i=j+1;}
+  return t;
+}
+function tieSum2(a){ // sum of t_i*(t_i-1)*(2t_i+5) over tie groups
+  const s=[...a].sort((x,y)=>x-y);let t=0,i=0;
+  while(i<s.length){let j=i;while(j+1<s.length&&s[j+1]===s[i])j++;const n=j-i+1;t+=n*(n-1)*(2*n+5);i=j+1;}
+  return t;
+}
+function pearsonCore(a,b){
+  const n=a.length;
+  let mx=0,my=0;
+  for(let i=0;i<n;i++){mx+=a[i];my+=b[i];}
+  mx/=n;my/=n;
+  let sxy=0,sxx=0,syy=0;
+  for(let i=0;i<n;i++){const dx=a[i]-mx,dy=b[i]-my;sxy+=dx*dy;sxx+=dx*dx;syy+=dy*dy;}
+  if(sxx<=0||syy<=0)return NaN;
+  return Math.max(-1,Math.min(1,sxy/Math.sqrt(sxx*syy)));
+}
+function pearsonR(x,y){
+  const n=Math.min(x.length,y.length);
+  if(n<3)return{r:NaN,p:NaN};
+  const r=pearsonCore(x.slice(0,n),y.slice(0,n));
+  if(isNaN(r))return{r:NaN,p:NaN};
+  let p;
+  if(Math.abs(r)>=1)p=0;
+  else{const t=r*Math.sqrt((n-2)/(1-r*r));p=tTwoP(t,n-2);}
+  return{r,p};
+}
+function spearmanR(x,y){
+  const n=Math.min(x.length,y.length);
+  if(n<3)return{r:NaN,p:NaN};
+  const ra=ranksAvg(x.slice(0,n)),rb=ranksAvg(y.slice(0,n));
+  const rho=pearsonCore(ra,rb); // Pearson on average ranks == tie-corrected Spearman
+  if(isNaN(rho))return{r:NaN,p:NaN};
+  let p;
+  if(Math.abs(rho)>=1)p=0;
+  else{const t=rho*Math.sqrt((n-2)/(1-rho*rho));p=tTwoP(t,n-2);}
+  return{r:rho,p};
+}
+function kendallExactP(S,n){ // two-sided exact permutation p for Kendall S, no ties (q-factorial DP)
+  const maxD=n*(n-1)/2;
+  let prob=new Float64Array(maxD+1);prob[0]=1;
+  for(let i=2;i<=n;i++){ // multiply by [i]_q = 1+q+...+q^(i-1), normalize by i
+    const np=new Float64Array(maxD+1);
+    let win=0;
+    for(let j=0;j<=maxD;j++){
+      win+=prob[j];
+      if(j-i>=0)win-=prob[j-i];
+      np[j]=win/i;
+    }
+    prob=np;
+  }
+  const mean=maxD/2,dObs=(maxD-S)/2,diff=Math.abs(dObs-mean);
+  let tail=0;
+  for(let d=0;d<=maxD;d++)if(Math.abs(d-mean)>=diff-1e-9)tail+=prob[d];
+  return Math.min(1,tail);
+}
+function kendallR(x,y){
+  const n=Math.min(x.length,y.length);
+  if(n<3)return{r:NaN,p:NaN};
+  const a=x.slice(0,n),b=y.slice(0,n);
+  let S=0;
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)S+=Math.sign(a[i]-a[j])*Math.sign(b[i]-b[j]);
+  const n0=n*(n-1)/2;
+  const tx=tieGroupSum(a),ty=tieGroupSum(b);
+  const den=Math.sqrt((n0-tx)*(n0-ty));
+  if(den<=0)return{r:NaN,p:NaN};
+  const tau=S/den;
+  let p;
+  if(tx===0&&ty===0&&n<=40){
+    p=kendallExactP(S,n); // R cor.test convention: exact when no ties and n < 50
+  }else{
+    // full tie-corrected null variance of S (Wikipedia / Kendall & Gibbons)
+    const tp=tieSum2(a),up=tieSum2(b); // sum t(t-1)(2t+5)
+    const sp=tieSum1(a),sq=tieSum1(b); // sum t(t-1)
+    const varS=(n*(n-1)*(2*n+5)-tp-up+sp*sq/(n*(n-1)))/18;
+    if(varS<=0)return{r:tau,p:NaN};
+    const z=S/Math.sqrt(varS);
+    p=Math.min(1,2*(1-normCDF(Math.abs(z))));
+  }
+  return{r:tau,p};
+}
+function corrPair(x,y,method){
+  if(method==='spearman')return spearmanR(x,y);
+  if(method==='kendall')return kendallR(x,y);
+  return pearsonR(x,y);
+}
+// ---------- similarity coefficients (Jaccard & related) ----------
+function simCoefs(a,b){
+  const key=v=>+v.toPrecision(12); // robust exact-value matching for floats
+  const A=new Set(a.map(key)), B=new Set(b.map(key));
+  let inter=0; A.forEach(v=>{if(B.has(v))inter++;});
+  const na=A.size, nb=B.size, un=na+nb-inter;
+  const jaccard=un>0?inter/un:NaN;
+  const dice=(na+nb)>0?2*inter/(na+nb):NaN;
+  const ochiai=(na>0&&nb>0)?inter/Math.sqrt(na*nb):NaN;
+  const overlap=(na>0&&nb>0)?inter/Math.min(na,nb):NaN;
+  // Jaccard on value ranges [min,max]: intersection / union of intervals
+  const aLo=Math.min.apply(null,a),aHi=Math.max.apply(null,a);
+  const bLo=Math.min.apply(null,b),bHi=Math.max.apply(null,b);
+  const lo=Math.max(aLo,bLo), hi=Math.min(aHi,bHi);
+  const uInt=Math.max(aHi,bHi)-Math.min(aLo,bLo); // union of the two intervals
+  const rangeJ=uInt>0?(Math.max(0,hi-lo))/uInt:NaN;
+  // cosine similarity of KDE density curves over a common grid
+  let cos=NaN;
+  if(a.length>=2&&b.length>=2){
+    const va=kdeCurve(a,120), vb=kdeCurve(b,120);
+    const gLo=Math.min(va.pts[0][0],vb.pts[0][0]), gHi=Math.max(va.pts[va.pts.length-1][0],vb.pts[vb.pts.length-1][0]);
+    const N=200; let dot=0,na2=0,nb2=0;
+    for(let i=0;i<=N;i++){
+      const x=gLo+(gHi-gLo)*i/N;
+      const da=densAt(va,x), db=densAt(vb,x);
+      dot+=da*db; na2+=da*da; nb2+=db*db;
+    }
+    if(na2>0&&nb2>0)cos=dot/Math.sqrt(na2*nb2);
+  }
+  return {jaccard,dice,ochiai,overlap,rangeJ,kdeCos:cos};
+}
+const SIM_NAMES=[['jaccard','Jaccard (exact values)'],['dice','Dice / S\u00f8rensen'],['ochiai','Ochiai'],['overlap','Overlap'],['rangeJ','Jaccard (range)'],['kdeCos','Cosine (KDE)']];
+function simMatrix(groups){
+  const k=groups.length;
+  const R={}; SIM_NAMES.forEach(s=>R[s[0]]=[]);
+  SIM_NAMES.forEach(s=>{for(let i=0;i<k;i++)R[s[0]].push(new Array(k).fill(NaN));});
+  const pairs=[];
+  for(let i=0;i<k;i++)for(let j=i+1;j<k;j++){
+    const c=simCoefs(groups[i].values,groups[j].values);
+    c.i=i;c.j=j;pairs.push(c);
+    SIM_NAMES.forEach(s=>{const v=c[s[0]];R[s[0]][i][j]=R[s[0]][j][i]=v;});
+  }
+  return {R,pairs};
+}
+function simCellHTML(v){
+  if(isNaN(v))return '<td class="corrcell" style="background:#f4f6f8;color:#98a4b0">n/a</td>';
+  const col='33,102,172';
+  const st='background:rgba('+col+','+(0.06+0.55*v).toFixed(2)+');'+(v>0.55?'color:#fff':'');
+  return '<td class="corrcell" style="'+st+'"><b>'+v.toFixed(3)+'</b></td>';
+}
+function simHTML(S){
+  let h='<h3>Similarity coefficients (Jaccard &amp; related)</h3>';
+  h+='<div class="hint" style="margin-bottom:6px">All coefficients are symmetric, range 0..1, and are computed pairwise between groups. Jaccard / Dice / Ochiai / Overlap match <b>exactly equal values</b> (a shared value counts once even if it repeats) &mdash; useful for discrete or repeated measurements. Jaccard (range) = overlap of the [min,max] intervals; Cosine (KDE) = cosine similarity of the smoothed density curves &mdash; both work for fully continuous data.</div>';
+  SIM_NAMES.forEach(s=>{
+    const M=S.sim.R[s[0]];
+    h+='<div style="font-size:12.5px;font-weight:600;margin:8px 0 4px">'+s[1]+'</div>';
+    h+='<div class="statsTableWrap"><table class="stats"><tr><th></th>';
+    S.labels.forEach(l=>h+='<th>'+esc2(l)+'</th>');
+    h+='</tr>';
+    for(let i=0;i<S.k;i++){
+      h+='<tr><th>'+esc2(S.labels[i])+'</th>';
+      for(let j=0;j<S.k;j++){
+        if(i===j){h+='<td class="corrcell" style="background:#eceff3;color:#8a97a5">1</td>';continue;}
+        h+=simCellHTML(M[i][j]);
+      }
+      h+='</tr>';
+    }
+    h+='</table></div>';
+  });
+  return h;
+}
+function corrMatrix(groups,method){
+  const k=groups.length,R=[],P=[],N=[];
+  for(let i=0;i<k;i++){R.push(new Array(k).fill(NaN));P.push(new Array(k).fill(NaN));N.push(new Array(k).fill(0));R[i][i]=1;}
+  for(let i=0;i<k;i++)for(let j=i+1;j<k;j++){
+    const m=Math.min(groups[i].values.length,groups[j].values.length);
+    const res=corrPair(groups[i].values.slice(0,m),groups[j].values.slice(0,m),method);
+    R[i][j]=R[j][i]=res.r;P[i][j]=P[j][i]=res.p;N[i][j]=N[j][i]=m;
+  }
+  return{R,P,N,method};
+}
+function fCDF(x,d1,d2){if(x<=0)return 0;if(!isFinite(x))return 1;return ibeta(d1/2,d2/2,d1*x/(d1*x+d2));}
+function fQuant(prob,d1,d2){ // inverse F CDF via geometric bisection
+  let lo=1e-12,hi=1e9;
+  for(let it=0;it<200;it++){const mid=Math.sqrt(lo*hi);if(fCDF(mid,d1,d2)<prob)lo=mid;else hi=mid;}
+  return Math.sqrt(lo*hi);
+}
+function cronbachStats(groups){
+  const k=groups.length;
+  if(k<2)return null;
+  const rowsN=Math.min.apply(null,groups.map(g=>g.values.length));
+  if(rowsN<3)return null;
+  const rows=[];
+  for(let r=0;r<rowsN;r++){
+    let ok=true;
+    for(let c=0;c<k;c++)if(!isFinite(groups[c].values[r]))ok=false;
+    if(ok)rows.push(groups.map(g=>g.values[r]));
+  }
+  if(rows.length<3)return null;
+  const n=rows.length,itemMean=[],itemVar=[];
+  for(let c=0;c<k;c++){
+    let m=0;rows.forEach(r=>m+=r[c]);m/=n;
+    let v=0;rows.forEach(r=>v+=(r[c]-m)*(r[c]-m));v/=n-1;
+    itemMean.push(m);itemVar.push(v);
+  }
+  const tot=rows.map(r=>r.reduce((a,b)=>a+b,0));
+  let tm=0;tot.forEach(v=>tm+=v);tm/=n;
+  let tv=0;tot.forEach(v=>tv+=(v-tm)*(v-tm));tv/=n-1;
+  if(tv<=0)return null;
+  const ivs=itemVar.reduce((a,b)=>a+b,0);
+  const alpha=k/(k-1)*(1-ivs/tv);
+  const df1=k-1,df2=(k-1)*(n-1); // Feldt (1965) 95% CI via F quantiles
+  const FHi=fQuant(0.975,df1,df2),FLo=fQuant(0.025,df1,df2);
+  const ciLo=Math.max(-1,1-(1-alpha)*FHi),ciHi=Math.min(1,1-(1-alpha)*FLo);
+  const itc=[];
+  for(let c=0;c<k;c++){
+    const rest=rows.map(r=>r.reduce((a,b)=>a+b,0)-r[c]);
+    itc.push(pearsonR(rows.map(r=>r[c]),rest).r);
+  }
+  return{alpha,k,n,ciLo,ciHi,itemMean,itemVar,itemSD:itemVar.map(v=>Math.sqrt(v)),itc};
+}
+
+function fP(p){
+  if(p==null||isNaN(p))return '&mdash;';
+  if(p<0.0001)return '&lt;0.0001';
+  return p.toFixed(4);
+}
+function fPtxt(p){
+  if(p==null||isNaN(p))return 'n/a';
+  if(p<0.0001)return '<0.0001';
+  return p.toFixed(4);
+}
+function pCell(p){
+  if(p==null||isNaN(p))return '<td>&mdash;</td>';
+  return '<td class="'+(p<0.05?'sig':'nsig')+'">'+fP(p)+(p<0.05?' *':'')+'</td>';
+}
+function esc2(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+let lastStats=null;
+function computeAllStats(groups){ // pure computation, no DOM
+  const S={labels:groups.map(g=>g.label||'?'),values:groups.map(g=>g.values)};
+  S.desc=groups.map(g=>descStats(g.values));
+  S.norm=groups.map(g=>({
+    sf:shapiroFrancia([...g.values].sort((a,b)=>a-b)),
+    ad:andersonDarling(g.values),
+    jb:jarqueBera(g.values)}));
+  S.k=groups.length;
+  if(S.k>=2){
+    S.anova=anova1(groups);
+    S.welchA=welchAnova(groups);
+    S.kw=kruskal(groups);
+    S.levene=leveneBF(groups);
+    S.bartlett=bartlett(groups);
+    S.pairs=[];
+    for(let i=0;i<S.k;i++)for(let j=i+1;j<S.k;j++){
+      const pr=pairwiseStats(groups[i],groups[j]);
+      pr.i=i;pr.j=j;
+      S.pairs.push(pr);
+    }
+    const wp=holmAdjust(S.pairs.map(pr=>pr.welchP));
+    const mp=holmAdjust(S.pairs.map(pr=>pr.mwP));
+    S.pairs.forEach((pr,x)=>{pr.welchHolm=wp[x];pr.mwHolm=mp[x];});
+    S.corr={pearson:corrMatrix(groups,'pearson'),spearman:corrMatrix(groups,'spearman'),kendall:corrMatrix(groups,'kendall')};
+    S.sim=simMatrix(groups);
+    if(S.anova)S.tukey=tukeyKramer(groups,S.anova.msw);
+    S.gh=gamesHowell(groups);
+    S.dunn=dunnTest(groups);
+  }
+  S.cronbach=cronbachStats(groups);
+  return S;
+}
+
+function renderStats(S){ // S = result of computeAllStats, or null when no data
+  const out=el('statsOut');
+  lastStats=S||null;
+  if(!S){out.innerHTML='<p style="color:#8a97a5">Load data to see statistics &amp; tests.</p>';return;}
+  let h='';
+  // ---- descriptive ----
+  h+='<h3>Descriptive statistics</h3><div class="statsTableWrap"><table class="stats"><tr><th>Statistic</th>';
+  S.labels.forEach(l=>h+='<th>'+esc2(l)+'</th>');
+  h+='</tr>';
+  STAT_ROWS.forEach(r=>{
+    h+='<tr><td>'+r[0]+'</td>';
+    S.desc.forEach(d=>{h+='<td>'+statHTM(r[1](d))+'</td>';});
+    h+='</tr>';
+  });
+  h+='</table></div>';
+  // ---- normality ----
+  h+='<h3>Normality tests per group <span style="font-weight:400;color:#5a6b7d">(H₀: sample from a normal distribution)</span></h3>';
+  h+='<div class="statsTableWrap"><table class="stats"><tr><th>Group</th><th>n</th><th>Shapiro&ndash;Francia W</th><th>p</th><th>Anderson&ndash;Darling A*&sup2;</th><th>p</th><th>Jarque&ndash;Bera JB</th><th>p</th><th>Normal at &alpha;=0.05?</th></tr>';
+  S.labels.forEach((l,gi)=>{
+    const nm=S.norm[gi];
+    const ps=[];
+    if(nm.sf)ps.push(nm.sf.p);
+    if(nm.ad)ps.push(nm.ad.p);
+    if(nm.jb)ps.push(nm.jb.p);
+    const verdict=!ps.length?'&mdash;':ps.some(p=>p<0.05)?'<span class="sig">not normal</span>':'<span class="nsig">consistent</span>';
+    h+='<tr><td>'+esc2(l)+'</td><td>'+S.values[gi].length+'</td>';
+    h+=nm.sf?'<td>'+nm.sf.W.toFixed(4)+'</td>'+pCell(nm.sf.p):'<td>&mdash;</td><td>&mdash;</td>';
+    h+=nm.ad?'<td>'+nm.ad.A2.toFixed(4)+'</td>'+pCell(nm.ad.p):'<td>&mdash;</td><td>&mdash;</td>';
+    h+=nm.jb?'<td>'+fmt(nm.jb.JB)+'</td>'+pCell(nm.jb.p):'<td>&mdash;</td><td>&mdash;</td>';
+    h+='<td>'+verdict+'</td></tr>';
+  });
+  h+='</table></div><div class="hint">Shapiro&ndash;Francia &amp; Anderson&ndash;Darling need n &ge; 5; Jarque&ndash;Bera n &ge; 8. If all groups look normal and variances are homogeneous, ANOVA / t-tests are appropriate; otherwise prefer Kruskal&ndash;Wallis / Mann&ndash;Whitney.</div>';
+  // ---- overall ----
+  if(S.k>=2){
+    h+='<h3>Overall group comparisons</h3><div class="statsTableWrap"><table class="stats"><tr><th>Test</th><th>What it checks</th><th>Statistic</th><th>df</th><th>p</th><th>Effect size</th></tr>';
+    const row=(name,checks,st,df,p,es)=>{
+      h+='<tr><td>'+name+'</td><td style="text-align:left">'+checks+'</td><td>'+st+'</td><td>'+df+'</td>'+pCell(p)+'<td>'+es+'</td></tr>';};
+    if(S.anova)row('One-way ANOVA','means differ between groups','F = '+fmt(S.anova.F),S.anova.df1+', '+S.anova.df2,S.anova.p,'&eta;&sup2; = '+S.anova.eta2.toFixed(3)+'&nbsp; &omega;&sup2; = '+S.anova.omega2.toFixed(3));
+    else h+='<tr><td>One-way ANOVA</td><td style="text-align:left">&mdash;</td><td colspan="4">not computable (need &ge;2 groups, some variance)</td></tr>';
+    if(S.welchA)row('Welch&rsquo;s ANOVA','means differ (unequal variances)','F = '+fmt(S.welchA.F),S.welchA.df1+', '+S.welchA.df2,S.welchA.p,'&mdash;');
+    if(S.kw)row('Kruskal&ndash;Wallis','distributions / medians differ (ranks)','H = '+fmt(S.kw.H),String(S.kw.df),S.kw.p,'&epsilon;&sup2; = '+S.kw.eps2.toFixed(3));
+    if(S.levene)row('Levene (Brown&ndash;Forsythe)','variances equal across groups','W = '+fmt(S.levene.F),S.levene.df1+', '+S.levene.df2,S.levene.p,'p &ge; 0.05 &rArr; equal variances OK');
+    if(S.bartlett)row('Bartlett','variances equal (normality-sensitive)','&chi;&sup2; = '+fmt(S.bartlett.chi2),String(S.bartlett.df),S.bartlett.p,'p &ge; 0.05 &rArr; equal variances OK');
+    h+='</table></div>';
+    // ---- pairwise parametric ----
+    h+='<h3>Pairwise comparisons &mdash; parametric (t-tests)</h3><div class="statsTableWrap"><table class="stats"><tr><th>Pair</th><th>Mean diff</th><th>Welch t</th><th>df</th><th>p</th><th>p (Holm)</th><th>Student t</th><th>df</th><th>p</th><th>Cohen&rsquo;s d</th><th>Hedges&rsquo; g</th></tr>';
+    S.pairs.forEach(pr=>{
+      const gi=S.labels[pr.i],gj=S.labels[pr.j];
+      h+='<tr><td>'+esc2(gi)+' vs '+esc2(gj)+'</td><td>'+fmt(pr.diff)+'</td>';
+      h+='<td>'+fmt(pr.welchT)+'</td><td>'+fmt(pr.welchDf)+'</td>'+pCell(pr.welchP)+pCell(pr.welchHolm);
+      h+='<td>'+fmt(pr.stnT)+'</td><td>'+(isNaN(pr.stnDf)?'&mdash;':pr.stnDf)+'</td>'+pCell(pr.stnP);
+      h+='<td>'+(isNaN(pr.d)?'&mdash;':pr.d.toFixed(3))+'</td><td>'+(isNaN(pr.g)?'&mdash;':pr.g.toFixed(3))+'</td></tr>';
+    });
+    h+='</table></div><div class="hint">Cohen&rsquo;s d: |d| &asymp; 0.2 small, 0.5 medium, 0.8 large. Holm-adjusted p is the fair one when comparing all pairs.</div>';
+    // ---- pairwise nonparametric ----
+    h+='<h3>Pairwise comparisons &mdash; Mann&ndash;Whitney U</h3><div class="statsTableWrap"><table class="stats"><tr><th>Pair</th><th>U</th><th>z</th><th>p</th><th>p (Holm)</th><th>A12</th><th>rank-biserial r</th><th>Verdict</th></tr>';
+    S.pairs.forEach(pr=>{
+      const gi=S.labels[pr.i],gj=S.labels[pr.j];
+      const verdict=(pr.mwHolm==null||isNaN(pr.mwHolm))?'&mdash;':(pr.mwHolm<0.05
+        ? (pr.a12>0.5?'<span class="sig">'+esc2(gi)+' higher</span>':'<span class="sig">'+esc2(gj)+' higher</span>')
+        : 'no significant diff');
+      h+='<tr><td>'+esc2(gi)+' vs '+esc2(gj)+'</td><td>'+(isNaN(pr.U)?'&mdash;':pr.U)+'</td><td>'+(isNaN(pr.z)?'&mdash;':pr.z.toFixed(3))+'</td>'+pCell(pr.mwP)+pCell(pr.mwHolm)+'<td>'+(isNaN(pr.a12)?'&mdash;':pr.a12.toFixed(3))+'</td><td>'+(isNaN(pr.rbc)?'&mdash;':pr.rbc.toFixed(3))+'</td><td>'+verdict+'</td></tr>';
+    });
+    h+='</table></div><div class="hint">A12 &gt; 0.5 means the first group tends to be larger (0.56 small, 0.64 medium, 0.71 large); A12 &lt; 0.5 mirrors this for the second group.</div>';
+    // ---- post-hoc ----
+    h+='<h3>Post-hoc tests (after a significant overall test)</h3><div class="statsTableWrap"><table class="stats"><tr><th>Pair</th><th>Tukey&ndash;Kramer q</th><th>p</th><th>Games&ndash;Howell q</th><th>df&#8322;</th><th>p</th><th>Dunn z</th><th>p (Holm)</th></tr>';
+    for(let x=0;x<S.pairs.length;x++){
+      const pr=S.pairs[x];
+      const gi=esc2(S.labels[pr.i]),gj=esc2(S.labels[pr.j]);
+      const tk=S.tukey?S.tukey[x]:null, gh=S.gh?S.gh[x]:null, dn=S.dunn?S.dunn[x]:null;
+      h+='<tr><td>'+gi+' vs '+gj+'</td>';
+      h+=tk?'<td>'+fmt(tk.q)+'</td>'+pCell(tk.p):'<td>&mdash;</td><td>&mdash;</td>';
+      h+=gh?'<td>'+fmt(gh.q)+'</td><td>'+(isNaN(gh.df)?'&mdash;':gh.df.toFixed(1))+'</td>'+pCell(gh.p):'<td>&mdash;</td><td>&mdash;</td><td>&mdash;</td>';
+      h+=dn?'<td>'+(isNaN(dn.z)?'&mdash;':dn.z.toFixed(3))+'</td>'+pCell(dn.holm):'<td>&mdash;</td><td>&mdash;</td>';
+      h+='</tr>';
+    }
+    h+='</table></div><div class="hint">Tukey&ndash;Kramer assumes equal variances (check Levene above) and already controls the family-wise error rate &mdash; read its p directly. Games&ndash;Howell is the version for unequal variances, also self-adjusted. Dunn is the rank-based follow-up to Kruskal&ndash;Wallis, Holm-adjusted. Post-hoc is meaningful mainly when the matching overall test (ANOVA / Welch / Kruskal&ndash;Wallis) is significant.</div>';
+  }else{
+    h+='<h3>Overall group comparisons</h3><p class="hint">Need at least 2 groups. Add a second row of data to enable ANOVA, Kruskal&ndash;Wallis, Levene, Bartlett and pairwise tests.</p>';
+  }
+  // ---- correlation matrices ----
+  if(S.k>=2){
+    h+='<h3>Correlation matrices</h3>';
+    h+='<div class="corrRadios">';
+    const methNames={pearson:'Pearson r',spearman:'Spearman &rho;',kendall:'Kendall &tau;-b'};
+    ['pearson','spearman','kendall'].forEach(m=>{
+      h+='<label><input type="radio" name="cmMethod" value="'+m+'"'+(corrMethod===m?' checked':'')+'> '+methNames[m]+'</label>';
+    });
+    h+='</div>';
+    h+='<div class="hint" style="margin-bottom:6px">Each column is treated as one variable; rows are matched by position (truncated to the shorter column per pair).</div>';
+    h+='<div id="corrBox">'+corrBoxHTML(S)+'</div>';
+    h+='<div class="hint">Pearson: linear association (needs normality for its p). Spearman: rank/monotone association with tie-corrected ranks. Kendall &tau;-b: tie-corrected; exact permutation p when n &le; 40 with no ties, otherwise tie-corrected normal approximation. Cell shading: blue = positive, red = negative, darker = stronger; <b>*</b> = p &lt; 0.05.</div>';
+    h+=simHTML(S);
+    h+=cronbachHTML(S);
+  }
+  out.innerHTML=h;
+  out.querySelectorAll('input[name="cmMethod"]').forEach(rd=>{
+    rd.onchange=function(){
+      corrMethod=rd.value;
+      const cb=el('corrBox');
+      if(cb&&lastStats)cb.innerHTML=corrBoxHTML(lastStats);
+    };
+  });
+}
+let corrMethod='pearson';
+function corrBoxHTML(S){
+  const m=S.corr[corrMethod];
+  let h='<div class="statsTableWrap"><table class="stats"><tr><th></th>';
+  S.labels.forEach(l=>h+='<th>'+esc2(l)+'</th>');
+  h+='</tr>';
+  for(let i=0;i<S.k;i++){
+    h+='<tr><th>'+esc2(S.labels[i])+'</th>';
+    for(let j=0;j<S.k;j++){
+      if(i===j){h+='<td class="corrcell" style="background:#eceff3;color:#8a97a5">1</td>';continue;}
+      const r=m.R[i][j],p=m.P[i][j],n=m.N[i][j];
+      if(isNaN(r)){h+='<td class="corrcell" style="background:#f4f6f8;color:#98a4b0">n/a</td>';continue;}
+      const a=Math.min(1,Math.abs(r));
+      const col=r>=0?'33,102,172':'178,34,52';
+      const st='background:rgba('+col+','+(0.06+0.55*a).toFixed(2)+');'+(a>0.55?'color:#fff':'');
+      h+='<td class="corrcell" style="'+st+'"><b>'+r.toFixed(3)+'</b>';
+      h+='<br><span style="font-size:10px;opacity:.85">'+(isNaN(p)?'p = n/a':'p = '+fP(p)+(p<0.05?' *':''))+'</span>';
+      h+='<br><span style="font-size:9px;opacity:.6">n = '+n+'</span></td>';
+    }
+    h+='</tr>';
+  }
+  h+='</table></div>';
+  return h;
+}
+function cronbachHTML(S){
+  const C=S.cronbach;
+  let h='<h3>Cronbach&rsquo;s &alpha; (internal consistency)</h3>';
+  if(!C)return h+'<p class="hint">Needs at least 2 columns (items) and 3 complete rows &mdash; with the current data ('+S.k+' column(s)) it cannot be computed.</p>';
+  const verdict=C.alpha>=0.9?'excellent':C.alpha>=0.8?'good':C.alpha>=0.7?'acceptable':C.alpha>=0.6?'questionable':C.alpha>=0.5?'poor':'unacceptable';
+  const vc=C.alpha>=0.7?'sig':'nsig';
+  h+='<p style="margin:6px 0;font-size:13px"><b>&alpha; = '+C.alpha.toFixed(4)+'</b> &nbsp;&middot;&nbsp; 95% CI (Feldt): ['+C.ciLo.toFixed(3)+', '+C.ciHi.toFixed(3)+'] &nbsp;&middot;&nbsp; k = '+C.k+' items, n = '+C.n+' complete rows &nbsp;&middot;&nbsp; <span class="'+vc+'">'+verdict+'</span></p>';
+  h+='<div class="statsTableWrap"><table class="stats"><tr><th>Item</th><th>Mean</th><th>SD</th><th>Corrected item&ndash;total r</th></tr>';
+  for(let c=0;c<C.k;c++){
+    h+='<tr><td>'+esc2(S.labels[c])+'</td><td>'+fmt(C.itemMean[c])+'</td><td>'+fmt(C.itemSD[c])+'</td><td>'+(isNaN(C.itc[c])?'&mdash;':C.itc[c].toFixed(3))+'</td></tr>';
+  }
+  h+='</table></div>';
+  h+='<div class="hint">&alpha; benchmarks (George &amp; Mallery): &ge; 0.9 excellent, 0.8&ndash;0.9 good, 0.7&ndash;0.8 acceptable, 0.6&ndash;0.7 questionable, &lt; 0.6 poor. Items with a low corrected item&ndash;total r may not belong on the same scale. Treat columns as questionnaire items measured on the same rows.</div>';
+  return h;
+}
+
+// ---------- report / CSV export ----------
+function buildStatsText(){
+  if(!lastStats)return null;
+  const S=lastStats,L=[];
+  L.push('STATISTICAL ANALYSIS REPORT');
+  L.push('Groups: '+S.labels.join(', '));
+  L.push('');
+  L.push('--- DESCRIPTIVE STATISTICS ---');
+  L.push(['Statistic'].concat(S.labels).join('\t'));
+  STAT_ROWS.forEach(r=>L.push([r[0]].concat(S.desc.map(d=>statTXT(r[1](d)))).join('\t')));
+  L.push('');
+  L.push('--- NORMALITY TESTS (H0: normal) ---');
+  L.push(['Group','SF W','SF p','AD A*2','AD p','JB','JB p'].join('\t'));
+  S.labels.forEach((l,gi)=>{
+    const nm=S.norm[gi];
+    L.push([l,S.values[gi].length,nm.sf?nm.sf.W.toFixed(4):'n/a',nm.sf?fPtxt(nm.sf.p):'n/a',
+      nm.ad?nm.ad.A2.toFixed(4):'n/a',nm.ad?fPtxt(nm.ad.p):'n/a',
+      nm.jb?fmt(nm.jb.JB):'n/a',nm.jb?fPtxt(nm.jb.p):'n/a'].join('\t'));
+  });
+  if(S.k>=2){
+    L.push('');
+    L.push('--- OVERALL GROUP COMPARISONS ---');
+    L.push(['Test','Statistic','df','p','Effect'].join('\t'));
+    if(S.anova)L.push(['One-way ANOVA',fmt(S.anova.F),S.anova.df1+','+S.anova.df2,fPtxt(S.anova.p),'eta2='+S.anova.eta2.toFixed(3)+', omega2='+S.anova.omega2.toFixed(3)]);
+    if(S.welchA)L.push(["Welch's ANOVA",fmt(S.welchA.F),S.welchA.df1+','+S.welchA.df2,fPtxt(S.welchA.p),'']);
+    if(S.kw)L.push(['Kruskal-Wallis',fmt(S.kw.H),String(S.kw.df),fPtxt(S.kw.p),'epsilon2='+S.kw.eps2.toFixed(3)]);
+    if(S.levene)L.push(['Levene (Brown-Forsythe)',fmt(S.levene.F),S.levene.df1+','+S.levene.df2,fPtxt(S.levene.p),'']);
+    if(S.bartlett)L.push(['Bartlett',fmt(S.bartlett.chi2),String(S.bartlett.df),fPtxt(S.bartlett.p),'']);
+    L.push('');
+    L.push('--- PAIRWISE (Holm-adjusted p in brackets) ---');
+    L.push(['Pair','diff','Welch t','Welch p [holm]','Student t','Student p',"Cohen's d","Hedges' g",'MWU U','MWU z','MWU p [holm]','A12','rank-biserial r'].join('\t'));
+    S.pairs.forEach(pr=>{
+      L.push([S.labels[pr.i]+' vs '+S.labels[pr.j],fmt(pr.diff),fmt(pr.welchT),fPtxt(pr.welchP)+' ['+fPtxt(pr.welchHolm)+']',
+        isNaN(pr.stnT)?'n/a':fmt(pr.stnT),fPtxt(pr.stnP),
+        isNaN(pr.d)?'n/a':pr.d.toFixed(3),isNaN(pr.g)?'n/a':pr.g.toFixed(3),
+        isNaN(pr.U)?'n/a':pr.U,isNaN(pr.z)?'n/a':pr.z.toFixed(3),
+        fPtxt(pr.mwP)+' ['+fPtxt(pr.mwHolm)+']',
+        isNaN(pr.a12)?'n/a':pr.a12.toFixed(3),isNaN(pr.rbc)?'n/a':pr.rbc.toFixed(3)].join('\t'));
+    });
+    L.push('');
+    L.push('--- POST-HOC TESTS (Tukey-Kramer needs equal variances; Dunn is Holm-adjusted) ---');
+    L.push(['Pair','Tukey-Kramer q','Tukey p','Games-Howell q','GH df2','GH p','Dunn z','Dunn p (Holm)'].join('\t'));
+    for(let x=0;x<S.pairs.length;x++){
+      const tk=S.tukey?S.tukey[x]:null,gh=S.gh?S.gh[x]:null,dn=S.dunn?S.dunn[x]:null;
+      L.push([S.labels[S.pairs[x].i]+' vs '+S.labels[S.pairs[x].j],
+        tk?fmt(tk.q):'n/a',tk?fPtxt(tk.p):'n/a',
+        gh?fmt(gh.q):'n/a',gh&&!isNaN(gh.df)?gh.df.toFixed(1):'n/a',gh?fPtxt(gh.p):'n/a',
+        dn&&!isNaN(dn.z)?dn.z.toFixed(3):'n/a',dn?fPtxt(dn.holm):'n/a'].join('\t'));
+    }
+    L.push('');
+    L.push('--- CORRELATION MATRICES (each column = variable, rows matched by position) ---');
+    [['pearson','Pearson r'],['spearman','Spearman rho'],['kendall','Kendall tau-b']].forEach(mm=>{
+      const M=S.corr[mm[0]];
+      L.push(mm[1]);
+      L.push([''].concat(S.labels).join('\t'));
+      for(let i=0;i<S.k;i++){
+        L.push([S.labels[i]].concat(S.labels.map((_,j)=>isNaN(M.R[i][j])?'n/a':M.R[i][j].toFixed(3)+' (p='+fPtxt(M.P[i][j])+')')).join('\t'));
+      }
+      L.push('');
+    });
+    L.push('');
+    L.push('--- SIMILARITY COEFFICIENTS (pairwise) ---');
+    L.push(['Pair'].concat(SIM_NAMES.map(s=>s[1])).join('\t'));
+    S.sim.pairs.forEach(c=>{
+      L.push([S.labels[c.i]+' vs '+S.labels[c.j]].concat(SIM_NAMES.map(s=>isNaN(c[s[0]])?'n/a':c[s[0]].toFixed(4))).join('\t'));
+    });
+  }
+  L.push('--- CRONBACH ALPHA (internal consistency) ---');
+  if(S.cronbach){
+    const C=S.cronbach;
+    L.push('alpha='+C.alpha.toFixed(4)+'  95% CI (Feldt) ['+C.ciLo.toFixed(4)+', '+C.ciHi.toFixed(4)+']  k='+C.k+' items, n='+C.n);
+    L.push(['Item','Mean','SD','corrected item-total r'].join('\t'));
+    for(let c=0;c<C.k;c++)L.push([S.labels[c],fmt(C.itemMean[c]),fmt(C.itemSD[c]),isNaN(C.itc[c])?'n/a':C.itc[c].toFixed(3)].join('\t'));
+  }else{
+    L.push('not computable (needs >=2 columns and >=3 complete rows)');
+  }
+  return L.join('\n');
+}
+
+function copyStatsReport(){
+  const txt=buildStatsText();
+  if(!txt)return alert('Nothing to copy - load data first.');
+  const done=()=>{const b=el('btnCopyStats');const old=b.textContent;b.textContent='Copied!';setTimeout(()=>b.textContent=old,1500);};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(done,()=>fallbackCopy(txt,done));
+  }else fallbackCopy(txt,done);
+}
+function fallbackCopy(txt,done){
+  const ta=document.createElement('textarea');
+  ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';
+  document.body.appendChild(ta);ta.select();
+  try{document.execCommand('copy');done();}catch(e){alert('Copy failed - use Save stats CSV instead.');}
+  ta.remove();
+}
+
+function statsCSV(){
+  if(!lastStats)return null;
+  const S=lastStats,L=[];
+  const csvCell=s=>{s=String(s);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
+  L.push('# Descriptive statistics');
+  L.push(['Statistic'].concat(S.labels).map(csvCell).join(','));
+  STAT_ROWS.forEach(r=>{
+    if(r[0]==='95% CI of mean'){
+      L.push(['CI95 low'].concat(S.desc.map(d=>{const v=r[1](d);return v==null?'':v[0];})).map(csvCell).join(','));
+      L.push(['CI95 high'].concat(S.desc.map(d=>{const v=r[1](d);return v==null?'':v[1];})).map(csvCell).join(','));
+    }else{
+      L.push([r[0]].concat(S.desc.map(d=>{const v=r[1](d);return v==null?'':String(v);})).map(csvCell).join(','));
+    }
+  });
+  L.push('');
+  L.push('# Normality tests (H0: normal)');
+  L.push(['Group','n','SF_W','SF_p','AD_A2','AD_p','JB','JB_p'].join(','));
+  S.labels.forEach((l,gi)=>{
+    const nm=S.norm[gi];
+    L.push([csvCell(l),S.values[gi].length,nm.sf?nm.sf.W.toFixed(4):'',nm.sf?fPtxt(nm.sf.p):'',
+      nm.ad?nm.ad.A2.toFixed(4):'',nm.ad?fPtxt(nm.ad.p):'',nm.jb?fmt(nm.jb.JB):'',nm.jb?fPtxt(nm.jb.p):''].join(','));
+  });
+  if(S.k>=2){
+    L.push('');
+    L.push('# Overall group comparisons');
+    L.push(['Test','Statistic','df','p','Effect'].join(','));
+    if(S.anova)L.push(['One-way ANOVA',fmt(S.anova.F),S.anova.df1+'; '+S.anova.df2,fPtxt(S.anova.p),'eta2='+S.anova.eta2.toFixed(3)+'; omega2='+S.anova.omega2.toFixed(3)]);
+    if(S.welchA)L.push(["Welch's ANOVA",fmt(S.welchA.F),S.welchA.df1+'; '+S.welchA.df2,fPtxt(S.welchA.p),'']);
+    if(S.kw)L.push(['Kruskal-Wallis',fmt(S.kw.H),S.kw.df,fPtxt(S.kw.p),'epsilon2='+S.kw.eps2.toFixed(3)]);
+    if(S.levene)L.push(['Levene (Brown-Forsythe)',fmt(S.levene.F),S.levene.df1+'; '+S.levene.df2,fPtxt(S.levene.p),'']);
+    if(S.bartlett)L.push(['Bartlett',fmt(S.bartlett.chi2),S.bartlett.df,fPtxt(S.bartlett.p),'']);
+    L.push('');
+    L.push('# Pairwise comparisons (Holm p in separate columns)');
+    L.push(['Pair','diff','Welch_t','Welch_df','Welch_p','Welch_p_holm','Student_t','Student_df','Student_p',"Cohen_d","Hedges_g",'MWU_U','MWU_z','MWU_p','MWU_p_holm','A12','rank_biserial_r'].join(','));
+    S.pairs.forEach(pr=>{
+      L.push([csvCell(S.labels[pr.i]+' vs '+S.labels[pr.j]),fmt(pr.diff),fmt(pr.welchT),fmt(pr.welchDf),
+        fPtxt(pr.welchP),fPtxt(pr.welchHolm),isNaN(pr.stnT)?'':fmt(pr.stnT),isNaN(pr.stnDf)?'':pr.stnDf,fPtxt(pr.stnP),
+        isNaN(pr.d)?'':pr.d.toFixed(3),isNaN(pr.g)?'':pr.g.toFixed(3),
+        isNaN(pr.U)?'':pr.U,isNaN(pr.z)?'':pr.z.toFixed(3),fPtxt(pr.mwP),fPtxt(pr.mwHolm),
+        isNaN(pr.a12)?'':pr.a12.toFixed(3),isNaN(pr.rbc)?'':pr.rbc.toFixed(3)].join(','));
+    });
+    L.push('');
+    L.push('# Post-hoc tests');
+    L.push(['Pair','TukeyKramer_q','Tukey_p','GamesHowell_q','GH_df2','GH_p','Dunn_z','Dunn_p_holm'].join(','));
+    for(let x=0;x<S.pairs.length;x++){
+      const tk=S.tukey?S.tukey[x]:null,gh=S.gh?S.gh[x]:null,dn=S.dunn?S.dunn[x]:null;
+      L.push([csvCell(S.labels[S.pairs[x].i]+' vs '+S.labels[S.pairs[x].j]),
+        tk?fmt(tk.q):'',tk?fPtxt(tk.p):'',
+        gh?fmt(gh.q):'',gh&&!isNaN(gh.df)?gh.df.toFixed(1):'',gh?fPtxt(gh.p):'',
+        dn&&!isNaN(dn.z)?dn.z.toFixed(3):'',dn?fPtxt(dn.holm):''].join(','));
+    }
+    L.push('');
+    [['pearson','Pearson'],['spearman','Spearman'],['kendall','Kendall']].forEach(mm=>{
+      const M=S.corr[mm[0]];
+      L.push('# '+mm[1]+' correlation matrix (long format)');
+      L.push('Var1,Var2,r,p,n');
+      for(let i=0;i<S.k;i++)for(let j=i+1;j<S.k;j++){
+        L.push([csvCell(S.labels[i]),csvCell(S.labels[j]),isNaN(M.R[i][j])?'':M.R[i][j].toFixed(4),fPtxt(M.P[i][j]),M.N[i][j]].join(','));
+      }
+      L.push('');
+    });
+    L.push('');
+    L.push('# Similarity coefficients (Jaccard & related, pairwise)');
+    L.push(['Pair'].concat(SIM_NAMES.map(s=>s[1])).map(csvCell).join(','));
+    S.sim.pairs.forEach(c=>{
+      L.push([csvCell(S.labels[c.i]+' vs '+S.labels[c.j])].concat(SIM_NAMES.map(s=>isNaN(c[s[0]])?'':c[s[0]].toFixed(4))).join(','));
+    });
+    L.push('');
+  }
+  L.push('# Cronbach alpha (internal consistency, items = columns)');
+  if(S.cronbach){
+    const C=S.cronbach;
+    L.push('k,n,alpha,CI95_low,CI95_high');
+    L.push([C.k,C.n,C.alpha.toFixed(4),C.ciLo.toFixed(4),C.ciHi.toFixed(4)].join(','));
+    L.push('');
+    L.push('Item,Mean,SD,corrected_item_total_r');
+    for(let c=0;c<C.k;c++)L.push([csvCell(S.labels[c]),fmt(C.itemMean[c]),fmt(C.itemSD[c]),isNaN(C.itc[c])?'':C.itc[c].toFixed(4)].join(','));
+  }else{
+    L.push('not computable (needs >=2 columns and >=3 complete rows)');
+  }
+  return L.join('\r\n');
+}
+
+function saveStatsCSV(){
+  const csv=statsCSV();
+  if(!csv)return alert('Nothing to export - load data first.');
+  let base=(plots[activePlot].name||'plot').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=base+'_stats.csv';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+
+// ---------- multiple plots ----------
+let plots=[];   // {name, settings}
+let activePlot=0;
+
+function renderPlotTabs(){
+  const box=el('plotTabs');
+  box.innerHTML='';
+  plots.forEach((p,i)=>{
+    const tab=document.createElement('span');
+    tab.className='ptab'+(i===activePlot?' active':'');
+    tab.title='Click: switch | Double-click: rename';
+    const name=document.createElement('span');
+    name.textContent=p.name;
+    const x=document.createElement('button');
+    x.className='x'; x.textContent='\u00d7'; x.title='Delete this plot';
+    x.onclick=e=>{e.stopPropagation();deletePlot(i);};
+    tab.appendChild(name); tab.appendChild(x);
+    tab.onclick=()=>switchPlot(i);
+    tab.ondblclick=e=>{e.preventDefault();renamePlot(i);};
+    box.appendChild(tab);
+  });
+  const add=document.createElement('button');
+  add.className='ptabadd'; add.textContent='+ New';
+  add.onclick=addPlot;
+  box.appendChild(add);
+}
+
+function syncActive(){plots[activePlot].settings=getSettings();}
+
+// ---------- session persistence ----------
+const LS_KEY='boxviolin.session.v1';
+function saveSession(){
+  try{
+    if(plots.length)syncActive();
+    localStorage.setItem(LS_KEY,JSON.stringify({plots,activePlot,corrMethod}));
+  }catch(e){/* storage full or blocked - ignore */}
+}
+function restoreSession(){
+  try{
+    const raw=localStorage.getItem(LS_KEY);
+    if(!raw)return false;
+    const sess=JSON.parse(raw);
+    if(!sess||!Array.isArray(sess.plots)||!sess.plots.length)return false;
+    plots=sess.plots;
+    activePlot=Math.min(Math.max(0,sess.activePlot||0),plots.length-1);
+    if(sess.corrMethod)corrMethod=sess.corrMethod;
+    applySettings(plots[activePlot].settings);
+    return true;
+  }catch(e){return false;}
+}
+
+function switchPlot(i){
+  if(i===activePlot)return;
+  syncActive();
+  activePlot=i;
+  applySettings(plots[i].settings);
+  renderPlotTabs();
+  render();
+}
+
+function addPlot(){
+  syncActive();
+  const s=getSettings();
+  s.dataInput='';                       // fresh plot starts with empty data
+  plots.push({name:'Plot '+(plots.length+1),settings:s});
+  activePlot=plots.length-1;
+  applySettings(s);
+  renderPlotTabs();
+  render();
+}
+
+function duplicatePlot(){
+  syncActive();
+  plots.push({name:plots[activePlot].name+' (copy)',settings:JSON.parse(JSON.stringify(plots[activePlot].settings))});
+  activePlot=plots.length-1;
+  applySettings(plots[activePlot].settings);
+  renderPlotTabs();
+  render();
+}
+
+function deletePlot(i){
+  if(plots.length===1){
+    if(!confirm('This is the last plot. Reset it to empty instead?'))return;
+    plots[0]={name:'Plot 1',settings:{...plots[0].settings,dataInput:''}};
+    applySettings(plots[0].settings);
+    activePlot=0;
+  }else{
+    plots.splice(i,1);
+    if(activePlot>=plots.length)activePlot=plots.length-1;
+    else if(activePlot>i)activePlot--;
+    applySettings(plots[activePlot].settings);
+  }
+  renderPlotTabs();
+  render();
+}
+
+function renamePlot(i){
+  const nn=prompt('Rename plot:',plots[i].name);
+  if(nn!==null&&nn.trim()!==''){plots[i].name=nn.trim();renderPlotTabs();}
+}
+
+// ---------- render ----------
+function render(){
+  const s=getSettings();
+  const info=el('info');
+  const chart=el('chart');
+  const groups=parseData(s.dataInput,s.delim,s.customDelim,s.firstRowLabels,s.decimal);
+  el('decimHint').style.display=(s.decimal==='comma'&&s.delim==='comma')?'block':'none';
+  if(!groups.length){
+    info.textContent='No numeric data found. Paste data in the box above.';
+    chart.innerHTML='<p style="color:#8a97a5;text-align:center;padding:60px 0">Chart appears here</p>';
+    currentSVG='';
+    renderStats(null);
+    saveSession();
+    return;
+  }
+  const nTot=groups.reduce((a,g)=>a+g.values.length,0);
+  const S=computeAllStats(groups); // statistics computed once, shared by chart & tables
+  info.textContent='Plot "'+plots[activePlot].name+'": '+groups.length+' group(s), '+nTot+' value(s).';
+  currentSVG=buildSVG(groups,s,S);
+  chart.innerHTML=currentSVG;
+  renderStats(S);
+  saveSession();
+}
+
+function buildSVG(groups,s,S){
+  const W=s.W,H=s.H;
+  const nPairs=groups.length*(groups.length-1)/2;
+  const ml=64,mr=24,mt=(s.title?52:20)+(s.showBrackets?Math.min(8,nPairs)*18:0);
+  const mb=s.rotateLabels?86:(s.showXAxis?52:26);
+  const pw=W-ml-mr, ph=H-mt-mb;
+
+  // global value range (include violin tails)
+  let vmin=Infinity,vmax=-Infinity;
+  const violins=groups.map(g=>kdeCurve(g.values,120));
+  groups.forEach((g,i)=>{
+    vmin=Math.min(vmin,g.values[0],violins[i].pts[0][0]);
+    vmax=Math.max(vmax,g.values[0],violins[i].pts[violins[i].pts.length-1][0]);
+  });
+  const pad=(vmax-vmin)*0.06||1; vmin-=pad; vmax+=pad;
+  const y=v=>mt+ph-(v-vmin)/(vmax-vmin)*ph;
+  const slot=pw/groups.length;
+  const cx=i=>ml+slot*(i+0.5);
+
+  const pal=PALETTES[s.palette]||PALETTES.default;
+  const out=[];
+  out.push('<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" font-family="Segoe UI,Arial,sans-serif">');
+  if(!s.bgTransp) out.push('<rect x="0" y="0" width="'+W+'" height="'+H+'" fill="'+s.bgCol+'"/>');
+  if(s.title){
+    let tf='#22303f';
+    if(!s.bgTransp){
+      const m=/^#([0-9a-f]{6})$/i.exec(s.bgCol);
+      if(m){const v=parseInt(m[1],16);
+        if(0.299*(v>>16&255)+0.587*(v>>8&255)+0.114*(v&255)<=128)tf='#f2f5f8';}
+    }
+    out.push('<text x="'+(W/2)+'" y="32" text-anchor="middle" font-size="20" font-weight="600" fill="'+tf+'">'+esc(s.title)+'</text>');
+  }
+
+  // gridlines + y ticks
+  const ticks=niceTicks(vmin,vmax,7);
+  for(const t of ticks){
+    const yy=y(t);
+    if(s.showGrid) out.push('<line x1="'+ml+'" y1="'+yy.toFixed(1)+'" x2="'+(W-mr)+'" y2="'+yy.toFixed(1)+'" stroke="#e3e8ee" stroke-width="1"/>');
+    out.push('<line x1="'+(ml-5)+'" y1="'+yy.toFixed(1)+'" x2="'+ml+'" y2="'+yy.toFixed(1)+'" stroke="#8a97a5"/>');
+    out.push('<text x="'+(ml-9)+'" y="'+(yy+4).toFixed(1)+'" text-anchor="end" font-size="12" fill="#5a6b7d">'+fmt(t)+'</text>');
+  }
+  // y axis (always) + x axis (optional)
+  out.push('<line x1="'+ml+'" y1="'+mt+'" x2="'+ml+'" y2="'+(mt+ph)+'" stroke="#5a6b7d" stroke-width="1.5"/>');
+  if(s.showXAxis){
+    out.push('<line x1="'+ml+'" y1="'+(mt+ph)+'" x2="'+(W-mr)+'" y2="'+(mt+ph)+'" stroke="#5a6b7d" stroke-width="1.5"/>');
+  }
+
+  // ---- violins ----
+  if(s.ptype!=='box'){
+    const gmaxD=Math.max.apply(null,violins.map(v=>v.maxD))||1e-12;
+    const ns=groups.map(g=>g.values.length);
+    const nmax=Math.max.apply(null,ns)||1;
+    groups.forEach((g,i)=>{
+      const v=violins[i], col=pal[i%pal.length];
+      const halfMax=slot*s.violinW/2;
+      const R=[],L=[];
+      for(const pr of v.pts){
+        const x=pr[0], d=pr[1], yy=y(x);
+        let w;
+        if(s.violinScale==='count') w=halfMax*(d/gmaxD);                       // common density scale
+        else if(s.violinScale==='area') w=halfMax*Math.sqrt(ns[i]/nmax)*(d/v.maxD);
+        else w=halfMax*(d/v.maxD);                                             // equal width
+        R.push((cx(i)+w).toFixed(2)+','+yy.toFixed(2));
+        L.push((cx(i)-w).toFixed(2)+','+yy.toFixed(2));
+      }
+      const path='M'+R.join('L')+'L'+L.reverse().join('L')+'Z';
+      out.push('<path d="'+path+'" fill="'+col+'" fill-opacity="'+s.fillOp+'" stroke="'+col+'" stroke-opacity="0.9" stroke-width="1.2"/>');
+    });
+  }
+
+  // ---- data points: cloud or jitter ----
+  if(s.pointStyle!=='off'){
+    const r=+s.pointR||2.5;
+    const rnd=mulberry32(12345);
+    const gauss=()=>(rnd()+rnd()+rnd()-1.5)/1.5;  // gaussian-ish noise in [-1,1]
+    const col=s.pointCol;
+    const mkCircle=(px,py)=>'<circle cx="'+px.toFixed(1)+'" cy="'+py.toFixed(1)+'" r="'+r+'" fill="'+col+'" fill-opacity="0.45" stroke="'+col+'" stroke-opacity="0.2" stroke-width="0.6"/>';
+    groups.forEach((g,i)=>{
+      const viol=violins[i];
+      const halfMax=slot*s.violinW/2;
+      for(const val of g.values){
+        let jx;
+        if(s.pointStyle==='jitter'){
+          jx=cx(i)+(rnd()*2-1)*slot*s.jitterW;
+        }else{
+          // cloud: gaussian spread whose width follows the violin density
+          const sig=(s.ptype!=='box')
+            ? halfMax*(0.14+0.36*(densAt(viol,val)/viol.maxD))  // follow violin shape; max spread stays inside the silhouette
+            : halfMax*0.4;                                       // box-only mode: fixed cloud width
+          jx=cx(i)+gauss()*sig*2;
+        }
+        out.push(mkCircle(jx,y(val)));
+      }
+    });
+  }
+
+  // ---- boxes ----
+  if(s.ptype!=='violin'){
+    groups.forEach((g,i)=>{
+      const st=boxStats(g.values);
+      const bw=slot*s.boxW, x=cx(i), capBw=bw*0.6;
+      const col=pal[i%pal.length];
+      out.push('<g stroke="'+s.strokeCol+'" stroke-width="1.4" fill="none">');
+      out.push('<line x1="'+x+'" y1="'+y(st.whiskerLo).toFixed(1)+'" x2="'+x+'" y2="'+y(st.q1).toFixed(1)+'"/>');
+      out.push('<line x1="'+x+'" y1="'+y(st.q3).toFixed(1)+'" x2="'+x+'" y2="'+y(st.whiskerHi).toFixed(1)+'"/>');
+      out.push('<line x1="'+(x-capBw/2)+'" y1="'+y(st.whiskerLo).toFixed(1)+'" x2="'+(x+capBw/2)+'" y2="'+y(st.whiskerLo).toFixed(1)+'"/>');
+      out.push('<line x1="'+(x-capBw/2)+'" y1="'+y(st.whiskerHi).toFixed(1)+'" x2="'+(x+capBw/2)+'" y2="'+y(st.whiskerHi).toFixed(1)+'"/>');
+      out.push('</g>');
+      if(s.showNotch && st.iqr>0){
+        const nd=slot*0.05, nw=bw*0.18;
+        const yq1=y(st.q1),yq3=y(st.q3),ym=y(st.med);
+        const lo=Math.min(ym+nd,yq1-1), hi=Math.max(ym-nd,yq3+1);
+        out.push('<path d="M'+(x-bw/2)+','+yq1.toFixed(1)+' L'+(x-bw/2)+','+lo.toFixed(1)+' L'+(x-bw/2+nw)+','+ym.toFixed(1)+' L'+(x-bw/2)+','+hi.toFixed(1)+' L'+(x-bw/2)+','+yq3.toFixed(1)+' L'+(x+bw/2)+','+yq3.toFixed(1)+' L'+(x+bw/2)+','+hi.toFixed(1)+' L'+(x+bw/2-nw)+','+ym.toFixed(1)+' L'+(x+bw/2)+','+lo.toFixed(1)+' L'+(x+bw/2)+','+yq1.toFixed(1)+' Z" fill="'+col+'" fill-opacity="'+s.fillOp+'" stroke="'+s.strokeCol+'" stroke-width="1.4"/>');
+      }else{
+        out.push('<rect x="'+(x-bw/2)+'" y="'+y(st.q3).toFixed(1)+'" width="'+bw+'" height="'+Math.max(y(st.q1)-y(st.q3),1).toFixed(1)+'" fill="'+col+'" fill-opacity="'+s.fillOp+'" stroke="'+s.strokeCol+'" stroke-width="1.4"/>');
+      }
+      out.push('<line x1="'+(x-bw/2)+'" y1="'+y(st.med).toFixed(1)+'" x2="'+(x+bw/2)+'" y2="'+y(st.med).toFixed(1)+'" stroke="'+s.medianCol+'" stroke-width="2.4"/>');
+      if(s.showMean){
+        const my=y(st.mean),r=4.5;
+        out.push('<path d="M'+x+','+(my-r)+' L'+(x+r)+','+my+' L'+x+','+(my+r)+' L'+(x-r)+','+my+' Z" fill="'+s.pointCol+'" stroke="#ffffff" stroke-width="1"/>');
+      }
+      if(s.showOutliers){
+        for(const o of st.outliers)
+          out.push('<circle cx="'+x+'" cy="'+y(o).toFixed(1)+'" r="3.2" fill="none" stroke="'+s.pointCol+'" stroke-width="1.4"/>');
+      }
+    });
+  }
+
+  // ---- significance brackets ----
+  if(s.showBrackets && S && S.k>=2){
+    const pick={mwu:x=>S.pairs[x].mwHolm, welch:x=>S.pairs[x].welchHolm,
+      tukey:x=>S.tukey?S.tukey[x].p:NaN, gh:x=>S.gh?S.gh[x].p:NaN,
+      dunn:x=>S.dunn?S.dunn[x].holm:NaN}[s.bracketTest]||(()=>NaN);
+    const star=p=>p<0.001?'***':p<0.01?'**':p<0.05?'*':'';
+    const topV=groups.map((g,i)=>{
+      let t=boxStats(g.values).whiskerHi;
+      if(s.ptype!=='box')t=Math.max(t,violins[i].pts[violins[i].pts.length-1][0]);
+      return t;
+    });
+    const span=vmax-vmin;
+    let lvl=Math.max.apply(null,topV)+span*0.045;
+    let x=0;
+    for(let i=0;i<S.k;i++)for(let j=i+1;j<S.k;j++){
+      const p=pick(x++);
+      if(isNaN(p)||p>=0.05)continue;
+      const x1=cx(i),x2=cx(j),yL=y(lvl);
+      out.push('<path d="M'+x1.toFixed(1)+','+y(topV[i]).toFixed(1)+' L'+x1.toFixed(1)+','+yL.toFixed(1)+' L'+x2.toFixed(1)+','+yL.toFixed(1)+' L'+x2.toFixed(1)+','+y(topV[j]).toFixed(1)+'" fill="none" stroke="#5a6b7d" stroke-width="1.2"/>');
+      out.push('<text x="'+((x1+x2)/2).toFixed(1)+'" y="'+(yL-4).toFixed(1)+'" text-anchor="middle" font-size="13" font-weight="700" fill="#c0392b">'+star(p)+'</text>');
+      lvl+=span*0.055;
+    }
+  }
+
+  // ---- x-axis group labels (only when x axis shown) ----
+  if(s.showXAxis){
+    groups.forEach((g,i)=>{
+      const lx=cx(i), ly=mt+ph+18;
+      if(s.rotateLabels)
+        out.push('<text x="'+lx.toFixed(1)+'" y="'+ly+'" text-anchor="end" font-size="13" fill="#22303f" transform="rotate(-45 '+lx.toFixed(1)+' '+ly+')">'+esc(g.label)+'</text>');
+      else
+        out.push('<text x="'+lx.toFixed(1)+'" y="'+ly+'" text-anchor="middle" font-size="13" fill="#22303f">'+esc(g.label)+'</text>');
+    });
+  }
+
+  out.push('</svg>');
+  return out.join('\n');
+}
+
+// ---------- export ----------
+function svgBlob(){return new Blob([currentSVG],{type:'image/svg+xml;charset=utf-8'});}
+function download(href,name){const a=document.createElement('a');a.href=href;a.download=name;document.body.appendChild(a);a.click();a.remove();}
+function exportName(ext){
+  let base=(plots[activePlot].name||'plot').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_');
+  return base+'.'+ext;
+}
+
+function exportSVG(){
+  if(!currentSVG)return alert('Nothing to export - load data first.');
+  const url=URL.createObjectURL(svgBlob());
+  download(url,exportName('svg'));
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+
+function exportRaster(type){
+  if(!currentSVG)return alert('Nothing to export - load data first.');
+  const scale=+el('scaleSel').value;
+  const s=getSettings();
+  const url=URL.createObjectURL(svgBlob());
+  const img=new Image();
+  img.onload=function(){
+    const c=document.createElement('canvas');
+    c.width=Math.round(s.W*scale); c.height=Math.round(s.H*scale);
+    const ctx=c.getContext('2d');
+    if(type==='image/jpeg'){ctx.fillStyle=s.bgTransp?'#ffffff':s.bgCol;ctx.fillRect(0,0,c.width,c.height);}
+    ctx.drawImage(img,0,0,c.width,c.height);
+    URL.revokeObjectURL(url);
+    let href;
+    try{
+      if(type==='image/jpeg') href=c.toDataURL(type,+el('jpegQ').value);
+      else href=c.toDataURL(type);
+    }catch(e){return alert('Export failed: '+e.message);}
+    download(href,exportName(type==='image/jpeg'?'jpg':'png'));
+  };
+  img.onerror=function(){alert('Export failed. Try saving as SVG instead.');};
+  img.src=url;
+}
+
+// ---------- wiring ----------
+const EXAMPLE='GroupA\tGroupB\tGroupC\tGroupD\n23.1\t18.2\t31.5\t12.4\n27.4\t21.6\t28.7\t15.8\n19.8\t15.9\t33.2\t11.2\n30.2\t23.4\t29.8\t17.3\n25.6\t19.7\t26.4\t13.9\n22.9\t17.1\t32.1\t14.6\n28.8\t22.8\t30.6\t16.1\n24.1\t20.3\t27.9\t12.9\n26.3\t16.8\t34.2\t15.2\n21.7\t19.1\t29.1\t13.1\n29.5\t24.9\t28.3\t18.7\n23.8\t18.7\t31.9\t14.3\n25.1\t21.2\t27.2\t16.8\n27.9\t17.5\t33.6\t12.6\n22.4\t20.8\t30.1\t15.5\n26.8\t16.2\t25.8\t13.7\n24.9\t22.1\t32.7\t17.9\n28.1\t19.4\t29.4\t11.8\n23.4\t18.9\t31.1\t14.9\n25.9\t31.6\t28.6\t16.4';
+
+el('loadExample').onclick=function(e){
+  e.preventDefault();
+  el('dataInput').value=EXAMPLE.trim();
+  document.querySelector('input[value=tab]').checked=true;
+  el('firstRowLabels').checked=true;
+  syncActive(); render();
+};
+
+let timer=null;
+function queueRender(){
+  clearTimeout(timer);
+  timer=setTimeout(function(){syncActive();render();},250);
+}
+document.querySelectorAll('input,select,textarea').forEach(e=>{
+  e.addEventListener('input',queueRender);
+  e.addEventListener('change',queueRender);
+});
+
+el('btnSvg').onclick=exportSVG;
+el('btnPng').onclick=function(){exportRaster('image/png');};
+el('btnJpg').onclick=function(){exportRaster('image/jpeg');};
+el('btnAddPlot').onclick=addPlot;
+el('btnDupPlot').onclick=duplicatePlot;
+el('btnCopyStats').onclick=copyStatsReport;
+el('btnSaveStats').onclick=saveStatsCSV;
+
+el('btnSaveSession').onclick=function(){
+  saveSession();
+  const raw=localStorage.getItem(LS_KEY);
+  if(!raw)return alert('Nothing to save - load data first.');
+  const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
+  download(url,'boxplot_violin_session.json');
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+};
+el('btnLoadSession').onclick=function(){el('sessionFile').click();};
+el('sessionFile').onchange=function(){
+  const f=this.files[0];
+  if(!f)return;
+  const r=new FileReader();
+  r.onload=function(){
+    try{
+      const sess=JSON.parse(r.result);
+      if(!sess||!Array.isArray(sess.plots)||!sess.plots.length)throw new Error('not a valid session file');
+      plots=sess.plots;
+      activePlot=Math.min(Math.max(0,sess.activePlot||0),plots.length-1);
+      if(sess.corrMethod)corrMethod=sess.corrMethod;
+      applySettings(plots[activePlot].settings);
+      renderPlotTabs();
+      render();
+      saveSession();
+    }catch(e){alert('Could not load session: '+e.message);}
+  };
+  r.readAsText(f);
+  this.value='';
+};
+
+// ---------- startup ----------
+if(!restoreSession()){
+  el('dataInput').value=EXAMPLE.trim();
+  document.querySelector('input[value=tab]').checked=true;
+  el('firstRowLabels').checked=true;
+  plots=[{name:'Plot 1',settings:getSettings()}];
+  activePlot=0;
+}
+renderPlotTabs();
+updateRangeLabels();
+render();
+</script>
+</body>
+</html>
